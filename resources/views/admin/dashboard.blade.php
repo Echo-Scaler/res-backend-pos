@@ -1714,6 +1714,74 @@
         </div>
     </div>
 </div>
+
+<!-- Time-Slot Sales & Payment Method Breakdown (Zero-Fill) -->
+<div class="card" style="margin-top: 1.5rem;">
+    <div class="card-body">
+        <div class="card-header-clean" style="flex-wrap: wrap; gap: 0.75rem;">
+            <div>
+                <h5>
+                    <i class="ti ti-clock-hour-9" style="color: var(--primary);"></i>
+                    <span>Time-Grouped Sales &amp; Payment Breakdown ({{ $dateLabel }})</span>
+                </h5>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">
+                    Zero-Fill enabled: slots with no sales explicitly display 0 MMK • Day Total:
+                    <strong class="tabular-nums" style="color: var(--text-main);">{{ number_format($timeSlotSales['total_amount'] ?? 0) }} MMK</strong>
+                </span>
+            </div>
+            <div style="display: flex; gap: 0.45rem;">
+                <a href="{{ route('admin.dashboard', ['date' => $selectedDate, 'bucket' => 3]) }}"
+                   class="dash-tab-btn {{ ($timeSlotSales['bucket_hours'] ?? 3) === 3 ? 'active' : '' }}"
+                   style="text-decoration:none; border:1px solid var(--border-color); min-height:38px; padding:0.4rem 0.85rem;">
+                    3-Hour Shifts (09:00–12:00)
+                </a>
+                <a href="{{ route('admin.dashboard', ['date' => $selectedDate, 'bucket' => 1]) }}"
+                   class="dash-tab-btn {{ ($timeSlotSales['bucket_hours'] ?? 3) === 1 ? 'active' : '' }}"
+                   style="text-decoration:none; border:1px solid var(--border-color); min-height:38px; padding:0.4rem 0.85rem;">
+                    Hourly (1h)
+                </a>
+            </div>
+        </div>
+
+        <div id="chart-time-slot-payments" style="min-height: 260px; margin-bottom: 1.25rem;"></div>
+
+        <div class="table-responsive-wrapper">
+            <table class="preadmin-table">
+                <thead>
+                    <tr>
+                        <th>Time Slot</th>
+                        <th style="text-align:right;">Orders</th>
+                        <th style="text-align:right;">Cash</th>
+                        <th style="text-align:right;">KBZPay</th>
+                        <th style="text-align:right;">WavePay</th>
+                        <th style="text-align:right;">MMQR / AYA / CB</th>
+                        <th style="text-align:right;">Card</th>
+                        <th style="text-align:right;">Slot Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($timeSlotSales['slots'] ?? [] as $slot)
+                        @php
+                            $mmqrSum = ($slot['methods']['MMQR'] ?? 0) + ($slot['methods']['AYAPAY'] ?? 0) + ($slot['methods']['CBPAY'] ?? 0);
+                        @endphp
+                        <tr>
+                            <td class="tabular-nums" style="font-weight:700;">{{ $slot['label'] }}</td>
+                            <td class="tabular-nums" style="text-align:right;">{{ $slot['orders_count'] }}</td>
+                            <td class="tabular-nums" style="text-align:right;">{{ number_format($slot['methods']['CASH'] ?? 0) }} MMK</td>
+                            <td class="tabular-nums" style="text-align:right;">{{ number_format($slot['methods']['KBZPAY'] ?? 0) }} MMK</td>
+                            <td class="tabular-nums" style="text-align:right;">{{ number_format($slot['methods']['WAVEPAY'] ?? 0) }} MMK</td>
+                            <td class="tabular-nums" style="text-align:right;">{{ number_format($mmqrSum) }} MMK</td>
+                            <td class="tabular-nums" style="text-align:right;">{{ number_format($slot['methods']['CARD'] ?? 0) }} MMK</td>
+                            <td class="tabular-nums" style="text-align:right; font-weight:800; color:{{ $slot['total_amount'] > 0 ? 'var(--primary)' : 'var(--text-muted)' }};">
+                                {{ number_format($slot['total_amount']) }} MMK
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 </div><!-- End #tab-sales -->
 
 <!-- 4. Middle Row: Live Floor Tracker & Featured Dish -->
@@ -2107,6 +2175,31 @@ function switchDashTab(tabId, btn) {
     btn.setAttribute('aria-selected', 'true');
     window.dispatchEvent(new Event('resize'));
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    const slots = @json($timeSlotSales['slots'] ?? []);
+    const el = document.getElementById('chart-time-slot-payments');
+    if (el && window.ApexCharts && slots.length) {
+        new ApexCharts(el, {
+            chart: { type: 'bar', height: 260, stacked: true, toolbar: { show: false }, background: 'transparent' },
+            series: [
+                { name: 'Cash', data: slots.map(s => s.methods.CASH || 0) },
+                { name: 'KBZPay', data: slots.map(s => s.methods.KBZPAY || 0) },
+                { name: 'WavePay', data: slots.map(s => s.methods.WAVEPAY || 0) },
+                { name: 'MMQR / AYA / CB', data: slots.map(s => (s.methods.MMQR || 0) + (s.methods.AYAPAY || 0) + (s.methods.CBPAY || 0)) },
+                { name: 'Card', data: slots.map(s => s.methods.CARD || 0) },
+            ],
+            xaxis: { categories: slots.map(s => s.label), labels: { style: { colors: '#94a3b8' } } },
+            yaxis: { labels: { style: { colors: '#94a3b8' }, formatter: v => Number(v).toLocaleString() } },
+            colors: ['#10b981', '#3b82f6', '#f59e0b', '#9ec63b', '#8b5cf6'],
+            plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+            dataLabels: { enabled: false },
+            grid: { borderColor: 'rgba(148,163,184,0.15)' },
+            legend: { labels: { colors: '#94a3b8' } },
+            tooltip: { y: { formatter: v => Number(v).toLocaleString() + ' MMK' } }
+        }).render();
+    }
+});
 </script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
