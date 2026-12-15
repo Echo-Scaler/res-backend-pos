@@ -1,0 +1,363 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Pos\SettleKioskOrderRequest;
+use App\Http\Requests\Pos\StoreKioskTakeawayOrderRequest;
+use App\Http\Resources\Pos\ReceiptResource;
+use App\Models\AuditLog;
+use App\Models\Category;
+use App\Models\DiningTable;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Restaurant;
+use App\Models\User;
+use App\Services\InventoryLedgerService;
+use App\Services\KdsDispatchService;
+use App\Services\OrderPricingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
+
+class SelfCheckoutKioskController extends Controller
+{
+    /**
+     * Render the Self-Checkout Kiosk UI (Hybrid: Takeaway Pre-Pay + Dine-In Bill Scan).
+     */
+    public function index(Request $request): View
+    {
+        $restaurant = $request->user()?->restaurant ?? Restaurant::firstOrFail();
+        $categories = Category::where('restaurant_id', $restaurant->id)
+            ->with(['products' => fn ($q) => $q->where('is_available', true)])
+            ->get();
+
+        return view('kiosk.index', compact('restaurant', 'categories'));
+    }
+
+    /**
+     * Lookup an unpaid Dine-In order by Order Number (scanned from Bill Slip barcode).
+     */
+    public function lookupOrder(Request $request, string $orderNumber): JsonResponse
+    {
+        $order = Order::where('order_number', trim($orderNumber))
+            ->with(['items', 'restaurant'])
+            ->first();
+
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order not found. Please check the bill slip barcode.',
+            ], 404);
+        }
+
+        if ($order->status === 'COMPLETED' || $order->payment_status === 'PAID') {
+            return response()->json([
+                'success' => false,
+                'message' => "Order #{$order->order_number} is already paid.",
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'order' => [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'table_number' => $order->table_number,
+                'subtotal' => $order->subtotal,
+                'tax_amount' => $order->tax_amount,
+                'service_charge' => $order->service_charge,
+                'total_amount' => $order->total_amount,
+                'items' => $order->items->map(fn ($i) => [
+                    'item_name' => $i->item_name,
+                    'quantity' => $i->quantity,
+                    'unit_price' => $i->unit_price,
+                    'subtotal' => $i->subtotal,
+                ]),
+            ],
+        ]);
+    }
+
+    /**
+     * Create and settle (or route to cash counter) a Takeaway Pre-Pay Kiosk order.
+     */
+    public function storeTakeaway(
+        StoreKioskTakeawayOrderRequest $request,
+        OrderPricingService $pricingService,
+        KdsDispatchService $kdsDispatchService,
+        InventoryLedgerService $inventoryLedgerService,
+    ): JsonResponse {
+        $validated = $request->validated();
+        $idempotencyKey = $validated['idempotency_key'];
+
+        $existing = Order::where('idempotency_key', $idempotencyKey)->first();
+        if ($existing) {
+            return response()->json([
+                'success' => true,
+                'message' => "Order #{$existing->order_number} already processed.",
+                'pickup_token' => $existing->pickup_token,
+                'order' => new ReceiptResource($existing->fresh(['items', 'restaurant', 'payments'])),
+            ]);
+        }
+
+        $restaurant = Restaurant::findOrFail($validated['restaurant_id']);
+
+        return DB::transaction(function () use ($validated, $restaurant, $idempotencyKey, $request, $pricingService, $kdsDispatchService, $inventoryLedgerService) {
+            $subtotal = 0;
+            $requiresAgeCheck = false;
+            $itemsToInsert = [];
+
+            foreach ($validated['items'] as $item) {
+                $product = Product::where('restaurant_id', $restaurant->id)
+                    ->where('id', $item['product_id'])
+                    ->where('is_available', true)
+                    ->firstOrFail();
+
+                if ($product->is_age_restricted) {
+                    $requiresAgeCheck = true;
+                }
+
+                $qty = (int) $item['quantity'];
+                $lineSubtotal = $product->price * $qty;
+                $subtotal += $lineSubtotal;
+                $costPrice = $product->cost_price ?? 0;
+
+                $itemsToInsert[] = [
+                    'product_id' => $product->id,
+                    'category_id' => $product->category_id,
+                    'item_name' => $product->name,
+                    'is_alcohol' => (bool) $product->is_age_restricted,
+                    'quantity' => $qty,
+                    'unit_price' => $product->price,
+                    'cost_price' => $costPrice,
+                    'subtotal' => $lineSubtotal,
+                    'profit' => ($product->price - $costPrice) * $qty,
+                    'special_notes' => $item['special_notes'] ?? null,
+                    'is_cooked' => false,
+                    'is_verified' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+
+            $approverId = null;
+            if ($requiresAgeCheck) {
+                $pin = $validated['attendant_pin'] ?? null;
+                $approver = $this->verifyAttendantPin($restaurant->id, $pin);
+                if (! $approver) {
+                    return response()->json([
+                        'success' => false,
+                        'code' => 'ATTENDANT_APPROVAL_REQUIRED',
+                        'message' => 'Age-restricted item detected. Staff PIN approval is required.',
+                    ], 422);
+                }
+                $approverId = $approver->id;
+            }
+
+            $paymentMethod = $validated['payment_method'];
+            $isCashCounter = $paymentMethod === 'CASH_COUNTER';
+            $pricing = $pricingService->calculateTotals(
+                subtotal: $subtotal,
+                discountAmount: 0,
+                channel: 'takeaway',
+                paymentMethod: $isCashCounter ? 'cash' : 'digital',
+                restaurant: $restaurant,
+            );
+
+            $todayCount = Order::where('restaurant_id', $restaurant->id)
+                ->whereDate('created_at', today())
+                ->lockForUpdate()
+                ->count();
+            $orderNumber = 'ORD-'.now()->format('Ymd').'-'.str_pad($todayCount + 1, 4, '0', STR_PAD_LEFT);
+            $pickupToken = 'T-'.str_pad(($todayCount % 999) + 1, 3, '0', STR_PAD_LEFT);
+
+            $order = Order::create([
+                'restaurant_id' => $restaurant->id,
+                'order_number' => $orderNumber,
+                'idempotency_key' => $idempotencyKey,
+                'pickup_token' => $pickupToken,
+                'kiosk_terminal_id' => $validated['kiosk_terminal_id'] ?? 'KIOSK-01',
+                'order_type' => 'TAKEAWAY',
+                'channel' => 'KIOSK',
+                'subtotal' => $pricing['subtotal'],
+                'discount_amount' => 0,
+                'tax_amount' => $pricing['tax_amount'],
+                'service_charge' => $pricing['service_charge'],
+                'total_amount' => $pricing['total_amount'],
+                'paid_amount' => $isCashCounter ? 0 : $pricing['total_amount'],
+                'status' => $isCashCounter ? 'PENDING' : 'COMPLETED',
+                'kitchen_status' => 'PENDING_COOK',
+                'payment_status' => $isCashCounter ? 'UNPAID' : 'PAID',
+                'approved_by' => $approverId,
+                'reprint_count' => 0,
+            ]);
+
+            $createdItems = collect();
+            foreach ($itemsToInsert as $row) {
+                $row['order_id'] = $order->id;
+                $createdItems->push(OrderItem::create($row));
+            }
+
+            if (! $isCashCounter) {
+                Payment::create([
+                    'restaurant_id' => $restaurant->id,
+                    'order_id' => $order->id,
+                    'idempotency_key' => $idempotencyKey.'-PAY',
+                    'payment_method' => $paymentMethod,
+                    'amount' => $pricing['total_amount'],
+                    'tendered_amount' => $pricing['total_amount'],
+                    'change_amount' => 0,
+                    'status' => 'SUCCESS',
+                    'reference_no' => $validated['reference_no'] ?? $paymentMethod.'-'.now()->format('His'),
+                    'gateway_provider' => $paymentMethod,
+                    'terminal_serial' => $validated['kiosk_terminal_id'] ?? 'KIOSK-01',
+                ]);
+
+                $kdsDispatchService->dispatch($order, $createdItems);
+                $inventoryLedgerService->deductForOrder($order, $approverId);
+            }
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $approverId,
+                'user_name' => 'Self-Checkout Kiosk',
+                'action' => $isCashCounter ? 'KIOSK_CASH_FALLBACK' : 'KIOSK_TAKEAWAY_ORDER',
+                'description' => "Kiosk Takeaway Order #{$order->order_number} (Token {$pickupToken}, {$pricing['total_amount']} MMK via {$paymentMethod})",
+                'ip_address' => $request->ip(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => $isCashCounter
+                    ? "Please pay at the Cashier Counter with Order #{$order->order_number}."
+                    : "Payment confirmed! Your Pickup Token is {$pickupToken}.",
+                'pickup_token' => $pickupToken,
+                'cash_fallback' => $isCashCounter,
+                'order' => new ReceiptResource($order->fresh(['items', 'restaurant', 'payments'])),
+            ]);
+        });
+    }
+
+    /**
+     * Settle an existing Dine-In order at the Self-Checkout Kiosk (or route Cash Fallback to Cashier).
+     */
+    public function settleOrder(
+        SettleKioskOrderRequest $request,
+        Order $order,
+        InventoryLedgerService $inventoryLedgerService,
+    ): JsonResponse {
+        $validated = $request->validated();
+        $idempotencyKey = $validated['idempotency_key'];
+
+        $existingPayment = Payment::where('idempotency_key', $idempotencyKey)->first();
+        if ($existingPayment) {
+            return response()->json([
+                'success' => true,
+                'message' => "Order #{$order->order_number} already settled.",
+                'order' => new ReceiptResource($order->fresh(['items', 'restaurant', 'payments'])),
+            ]);
+        }
+
+        if ($order->status === 'COMPLETED' || $order->payment_status === 'PAID') {
+            return response()->json([
+                'success' => false,
+                'message' => "Order #{$order->order_number} is already paid.",
+            ], 422);
+        }
+
+        $paymentMethod = $validated['payment_method'];
+        if ($paymentMethod === 'CASH_COUNTER') {
+            if ($order->table_number) {
+                DiningTable::where('restaurant_id', $order->restaurant_id)
+                    ->where('table_number', $order->table_number)
+                    ->update(['status' => 'BILLING']);
+            }
+
+            return response()->json([
+                'success' => true,
+                'cash_fallback' => true,
+                'message' => "Please proceed to the Cashier Counter to pay cash for Order #{$order->order_number}.",
+            ]);
+        }
+
+        return DB::transaction(function () use ($order, $validated, $idempotencyKey, $paymentMethod, $request, $inventoryLedgerService) {
+            Payment::create([
+                'restaurant_id' => $order->restaurant_id,
+                'order_id' => $order->id,
+                'idempotency_key' => $idempotencyKey,
+                'payment_method' => $paymentMethod,
+                'amount' => $order->total_amount,
+                'tendered_amount' => $order->total_amount,
+                'change_amount' => 0,
+                'status' => 'SUCCESS',
+                'reference_no' => $validated['reference_no'] ?? $paymentMethod.'-'.now()->format('His'),
+                'gateway_provider' => $paymentMethod,
+                'gateway_txn_id' => $validated['gateway_txn_id'] ?? null,
+                'masked_pan_last4' => $validated['masked_pan_last4'] ?? null,
+                'terminal_serial' => $validated['kiosk_terminal_id'] ?? 'KIOSK-01',
+            ]);
+
+            $order->update([
+                'paid_amount' => $order->total_amount,
+                'status' => 'COMPLETED',
+                'payment_status' => 'PAID',
+                'kiosk_terminal_id' => $validated['kiosk_terminal_id'] ?? 'KIOSK-01',
+            ]);
+
+            if ($order->table_number) {
+                $table = DiningTable::where('restaurant_id', $order->restaurant_id)
+                    ->where('table_number', $order->table_number)
+                    ->first();
+
+                if ($table) {
+                    $table->update([
+                        'status' => 'VACANT',
+                        'current_order_id' => null,
+                    ]);
+                    $table->regenerateQrToken();
+                }
+            }
+
+            $inventoryLedgerService->deductForOrder($order);
+
+            AuditLog::create([
+                'restaurant_id' => $order->restaurant_id,
+                'user_id' => null,
+                'user_name' => 'Self-Checkout Kiosk',
+                'action' => 'KIOSK_SETTLE_ORDER',
+                'description' => "Kiosk settled Order #{$order->order_number} ({$order->total_amount} MMK via {$paymentMethod})",
+                'ip_address' => $request->ip(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'cash_fallback' => false,
+                'message' => "Thank you! Order #{$order->order_number} payment complete.",
+                'order' => new ReceiptResource($order->fresh(['items', 'restaurant', 'payments'])),
+            ]);
+        });
+    }
+
+    private function verifyAttendantPin(int $restaurantId, ?string $pin): ?User
+    {
+        if (! $pin) {
+            return null;
+        }
+
+        $candidates = User::where('restaurant_id', $restaurantId)
+            ->whereNotNull('pin_code')
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if (Hash::check($pin, $candidate->pin_code) || $candidate->pin_code === $pin) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+}

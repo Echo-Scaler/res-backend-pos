@@ -14,6 +14,8 @@ use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Services\InventoryLedgerService;
+use App\Services\KdsDispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,6 +79,7 @@ class StaffFloorController extends Controller
         return DB::transaction(function () use ($table, $restaurant, $itemsData, $request, $user) {
             $todayCount = Order::where('restaurant_id', $restaurant->id)
                 ->whereDate('created_at', today())
+                ->lockForUpdate()
                 ->count();
             $orderNumber = 'ORD-'.now()->format('Ymd').'-'.str_pad($todayCount + 1, 4, '0', STR_PAD_LEFT);
 
@@ -137,6 +140,9 @@ class StaffFloorController extends Controller
                 $row['order_id'] = $order->id;
                 OrderItem::create($row);
             }
+
+            app(KdsDispatchService::class)->dispatch($order);
+            app(InventoryLedgerService::class)->deductForOrder($order, $user->id);
 
             $table->update([
                 'status' => 'OCCUPIED',

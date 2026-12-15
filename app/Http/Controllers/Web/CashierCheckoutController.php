@@ -11,6 +11,8 @@ use App\Models\CashDrawerSession;
 use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\InventoryLedgerService;
+use App\Services\KdsDispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,7 +66,15 @@ class CashierCheckoutController extends Controller
             ->take(5)
             ->get();
 
-        return view('admin.roles.cashier', compact('user', 'restaurant', 'activeSession', 'activeTables', 'register', 'recentOrders'));
+        $pendingKioskOrders = Order::where('restaurant_id', $restaurant->id)
+            ->where('channel', 'KIOSK')
+            ->where('status', 'PENDING')
+            ->where('payment_status', 'UNPAID')
+            ->with('items')
+            ->latest('id')
+            ->get();
+
+        return view('admin.roles.cashier', compact('user', 'restaurant', 'activeSession', 'activeTables', 'register', 'recentOrders', 'pendingKioskOrders'));
     }
 
     /**
@@ -212,7 +222,7 @@ class CashierCheckoutController extends Controller
                 'cash_drawer_session_id' => $activeSession?->id,
             ]);
 
-            // Release Dining Table to VACANT
+            // Release Dining Table to VACANT and rotate QR token to block post-departure orders
             $table = DiningTable::where('restaurant_id', $restaurant->id)
                 ->where('table_number', $order->table_number)
                 ->first();
@@ -222,6 +232,13 @@ class CashierCheckoutController extends Controller
                     'status' => 'VACANT',
                     'current_order_id' => null,
                 ]);
+                $table->regenerateQrToken();
+            }
+
+            app(InventoryLedgerService::class)->deductForOrder($order, $user->id);
+
+            if ($order->kdsTickets()->doesntExist()) {
+                app(KdsDispatchService::class)->dispatch($order);
             }
 
             // Recalculate Cashier Session
