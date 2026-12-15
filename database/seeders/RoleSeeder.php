@@ -15,11 +15,12 @@ class RoleSeeder extends Seeder
     {
         // Define fine-grained permissions
         $permissions = [
-            // Menu, Inventory & Promotions Operations (Owner + Manager)
+            // Menu, Inventory, Kiosk & KDS Operations (Owner + Manager)
             'manage-menu',
             'manage-tables',
             'manage-inventory',
-            'manage-promotions',
+            'manage-kiosk',
+            'operate-kds',
 
             // Employee Management
             'manage-staff',         // Can create/manage Cashier & Staff (Owner + Manager)
@@ -61,12 +62,13 @@ class RoleSeeder extends Seeder
         // 1. OWNER: Full control over everything
         $ownerRole->syncPermissions(Permission::all());
 
-        // 2. MANAGER: Supervise operations, inventory, promotions, staff, and expenses
+        // 2. MANAGER: Supervise operations, inventory, kiosk, kds, staff, and expenses
         $managerRole->syncPermissions([
             'manage-menu',
             'manage-tables',
             'manage-inventory',
-            'manage-promotions',
+            'manage-kiosk',
+            'operate-kds',
             'manage-staff',
             'view-expenses',
             'create-expenses',

@@ -137,18 +137,6 @@ class AdminModuleController extends Controller
                     'Visit History & Favorite Dishes Record',
                 ],
             ],
-            'promotions' => [
-                'title' => 'Discounts / Promotions',
-                'icon' => '🏷️',
-                'category' => 'Staff & Customers',
-                'description' => 'Happy hour time-based deals, percentage discounts, promotional coupon codes, and bundle combo discounts.',
-                'features' => [
-                    'Happy Hour Scheduled Automatic Discounts',
-                    'Percentage (%) & Fixed Amount Coupons',
-                    'Manager Authorized Manual Discount Caps',
-                    'Member Special Discount Campaigns',
-                ],
-            ],
             'reports' => [
                 'title' => 'Reports & Analytics',
                 'icon' => '📈',
