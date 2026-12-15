@@ -928,6 +928,7 @@
 
     .financial-kpi-card .kpi-value {
         font-variant-numeric: tabular-nums;
+        font-variant-numeric: tabular-nums;
         font-size: 1.75rem;
         font-weight: 700;
         color: var(--text-main);
@@ -1231,6 +1232,36 @@
             align-items: flex-start;
         }
     }
+    .dash-tabs-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0 0 1.5rem;
+        padding: 0.35rem;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 14px;
+        width: fit-content;
+    }
+    .dash-tab-btn {
+        min-height: 44px;
+        padding: 0.55rem 1.15rem;
+        border-radius: 10px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-weight: 700;
+        font-size: 0.875rem;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        transition: all 180ms ease;
+    }
+    .dash-tab-btn:hover { color: var(--text-main); background: var(--bg-hover); }
+    .dash-tab-btn.active { background: var(--primary); color: #0c2617; }
+    .dash-tab-panel { display: none; }
+    .dash-tab-panel.active { display: block; }
 </style>
 @endpush
 
@@ -1313,6 +1344,21 @@
        
     </div>
 </div>
+
+<!-- Executive POS Progressive Disclosure Tabs -->
+<nav class="dash-tabs-bar" role="tablist" aria-label="Dashboard Sections">
+    <button type="button" class="dash-tab-btn active" role="tab" aria-selected="true" onclick="switchDashTab('tab-overview', this)">
+        <i class="ti ti-layout-dashboard"></i> Overview
+    </button>
+    <button type="button" class="dash-tab-btn" role="tab" aria-selected="false" onclick="switchDashTab('tab-sales', this)">
+        <i class="ti ti-chart-bar"></i> Sales &amp; Financial
+    </button>
+    <button type="button" class="dash-tab-btn" role="tab" aria-selected="false" onclick="switchDashTab('tab-ops', this)">
+        <i class="ti ti-building-store"></i> Operations &amp; Team
+    </button>
+</nav>
+
+<div id="tab-overview" class="dash-tab-panel active">
 
 <!-- 2. Restaurant Operational Metric KPI Row (Responsive POS Cards - Non-duplicate) -->
 <div class="financial-kpi-row">
@@ -1442,48 +1488,9 @@
     </div>
 </div>
 
-<!-- 2. Hero Welcome Card (PreAdmin Rental Style) -->
-<div class="card welcome-card">
-    <div class="card-body">
-        <div class="welcome-grid">
-            <div>
-                
-                <div class="welcome-stats-row">
-                    <div class="welcome-stat-item">
-                        <p>Total Revenue Today</p>
-                        <h3>{{ number_format($metrics['today_sales'] ?? 1450000) }} <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">MMK</span></h3>
-                    </div>
-                    <div class="welcome-stat-item">
-                        <p>Active Floor Dining</p>
-                        <h3>18 <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">/ 24 Tables</span></h3>
-                    </div>
-                    <div class="welcome-stat-item">
-                        <p>Kitchen Orders</p>
-                        <h3>86 <span style="font-size: 0.85rem; font-weight: 600; color: var(--success);">Tickets</span></h3>
-                    </div>
-                </div>
-                <div class="welcome-actions">
-                    <a href="{{ route('admin.orders.index') }}" class="btn-hero-primary">
-                        <i class="ti ti-receipt"></i>
-                        <span>Live Orders</span>
-                    </a>
-                    <a href="{{ route('admin.tables.index') }}" class="btn-hero-dark">
-                        <i class="ti ti-layout-grid"></i>
-                        <span>Table Floor Plan</span>
-                    </a>
-                    <a href="{{ route('admin.menu.index') }}" class="btn-hero-dark" style="background: transparent; color: var(--text-main); border: 1px solid var(--border-color);">
-                        <i class="ti ti-tools-kitchen-2"></i>
-                        <span>Menu Catalog</span>
-                    </a>
-                </div>
-            </div>
-            <div class="welcome-art">
-                <i class="ti ti-tools-kitchen"></i>
-                <span>POS LIVE ACTIVE</span>
-            </div>
-        </div>
-    </div>
-</div>
+</div><!-- End #tab-overview (KPIs + 2 Charts) -->
+
+<div id="tab-sales" class="dash-tab-panel">
 
 <!-- 3. Top 4 KPI Metric Cards with Apex Sparklines -->
 <div class="kpi-row">
@@ -1575,6 +1582,9 @@
 </div>
 
 <!-- 4. Middle Row: Live Floor Tracker & Featured Dish -->
+</div><!-- End #tab-sales -->
+
+<div id="tab-ops" class="dash-tab-panel">
 <div class="grid-2col">
     <!-- Live Table Floor Visualizer (PreAdmin Live Tracking Style) -->
     <div class="card">
@@ -2082,9 +2092,23 @@
     </a>
 </div>
 
+</div><!-- End #tab-ops -->
 @endsection
 
 @push('scripts')
+<script>
+function switchDashTab(tabId, btn) {
+    document.querySelectorAll('.dash-tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.dash-tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+    });
+    document.getElementById(tabId)?.classList.add('active');
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    window.dispatchEvent(new Event('resize'));
+}
+</script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
