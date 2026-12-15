@@ -191,7 +191,7 @@
     /* Table Grid Cards */
     .tables-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
         gap: 1.4rem;
         align-items: start;
     }
@@ -413,10 +413,12 @@
         background: linear-gradient(135deg, rgba(158, 198, 59, 0.16) 0%, rgba(158, 198, 59, 0.08) 100%);
         color: var(--primary);
         border: 1px solid rgba(158, 198, 59, 0.38);
-        padding: 0.48rem 0.95rem;
+        padding: 0.55rem 0.95rem;
+        min-height: 44px;
         border-radius: 10px;
         font-size: 0.8125rem;
         font-weight: 700;
+        white-space: nowrap;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -434,12 +436,12 @@
     .action-icons-group {
         display: flex;
         align-items: center;
-        gap: 0.35rem;
+        gap: 0.5rem;
     }
 
     .btn-icon-action {
-        width: 34px;
-        height: 34px;
+        width: 44px;
+        height: 44px;
         border-radius: 9px;
         display: inline-flex;
         align-items: center;
@@ -1671,7 +1673,7 @@
 </div>
 
 <!-- Modal 1: Add New Table Modal -->
-<div class="modal-backdrop-custom" id="createTableModal">
+<div class="modal-backdrop-custom" id="createTableModal" role="dialog" aria-modal="true" aria-label="Add New Dining Table">
     <div class="modal-dialog-custom">
         <form action="{{ route('admin.tables.store') }}" method="POST">
             @csrf
