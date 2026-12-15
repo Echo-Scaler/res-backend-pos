@@ -198,4 +198,20 @@ class FullStackSecurityAndContractTest extends TestCase
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
+
+    public function test_login_endpoints_enforce_rate_limiting_against_brute_force(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/login', [
+                'email' => 'nobody@example.com',
+                'password' => 'wrong-password',
+            ])->assertStatus(401);
+        }
+
+        // 6th attempt within 1 minute must be throttled with 429 Too Many Requests
+        $this->postJson('/api/login', [
+            'email' => 'nobody@example.com',
+            'password' => 'wrong-password',
+        ])->assertStatus(429);
+    }
 }
