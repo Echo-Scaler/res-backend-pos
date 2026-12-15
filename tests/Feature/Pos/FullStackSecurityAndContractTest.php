@@ -4,6 +4,7 @@ namespace Tests\Feature\Pos;
 
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\DiningTable;
 use App\Models\KdsTicket;
 use App\Models\Order;
 use App\Models\Payment;
@@ -213,5 +214,53 @@ class FullStackSecurityAndContractTest extends TestCase
             'email' => 'nobody@example.com',
             'password' => 'wrong-password',
         ])->assertStatus(429);
+    }
+
+    public function test_kiosk_cross_tenant_scoping_api_rbac_and_unavailable_product_are_blocked(): void
+    {
+        $orderA = Order::create([
+            'restaurant_id' => $this->restA->id,
+            'order_number' => 'ORD-A-SCOPE-01',
+            'subtotal' => 3500,
+            'total_amount' => 3500,
+            'status' => 'OCCUPIED',
+            'payment_status' => 'UNPAID',
+        ]);
+
+        // Kiosk scoped to Rest B cannot lookup or settle Rest A's order
+        $this->getJson(route('kiosk.lookup', ['orderNumber' => $orderA->order_number, 'restaurant_id' => $this->restB->id]))
+            ->assertNotFound();
+        $this->postJson(route('kiosk.orders.settle', $orderA), [
+            'restaurant_id' => $this->restB->id,
+            'idempotency_key' => (string) Str::uuid(),
+            'payment_method' => 'KBZPAY',
+        ])->assertForbidden();
+
+        // STAFF Sanctum token cannot access Owner/Manager financial reports API
+        $this->actingAs($this->staffB, 'sanctum')
+            ->getJson('/api/v1/reports/profit-loss')
+            ->assertForbidden();
+
+        // Unavailable product cannot be ordered via Table QR
+        $hiddenProduct = Product::create([
+            'restaurant_id' => $this->restA->id,
+            'category_id' => $this->productA->category_id,
+            'name' => 'Sold Out Dish',
+            'price' => 5000,
+            'cost_price' => 2000,
+            'is_available' => false,
+        ]);
+        $tableA = DiningTable::create([
+            'restaurant_id' => $this->restA->id,
+            'table_number' => 'T-99',
+            'seating_capacity' => 4,
+            'status' => 'VACANT',
+            'is_active' => true,
+        ]);
+
+        $this->postJson(route('customer.order.submit', $tableA->qr_token), [
+            'idempotency_key' => (string) Str::uuid(),
+            'items' => [['product_id' => $hiddenProduct->id, 'quantity' => 1]],
+        ])->assertNotFound();
     }
 }

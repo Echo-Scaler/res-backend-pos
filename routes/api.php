@@ -14,8 +14,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
-    // POS Reports & Analytics
-    Route::prefix('v1/reports')->group(function () {
+    // POS Reports & Analytics (Owner & Manager Only)
+    Route::middleware('role:OWNER|MANAGER')->prefix('v1/reports')->group(function () {
         Route::get('/analytics', [ReportApiController::class, 'analytics']);
         Route::get('/cogs', [ReportApiController::class, 'cogs']);
         Route::get('/profit-loss', [ReportApiController::class, 'profitLoss']);
@@ -36,9 +36,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{expense}', [ExpenseApiController::class, 'show']);
         Route::put('/{expense}', [ExpenseApiController::class, 'update']);
         Route::post('/{expense}/submit', [ExpenseApiController::class, 'submit']);
-        Route::post('/{expense}/approve', [ExpenseApiController::class, 'approve']);
-        Route::post('/{expense}/reject', [ExpenseApiController::class, 'reject']);
-        Route::post('/{expense}/pay', [ExpenseApiController::class, 'pay']);
-        Route::post('/{expense}/void', [ExpenseApiController::class, 'void']);
+
+        Route::middleware('role:OWNER|MANAGER')->group(function () {
+            Route::post('/{expense}/approve', [ExpenseApiController::class, 'approve']);
+            Route::post('/{expense}/reject', [ExpenseApiController::class, 'reject']);
+            Route::post('/{expense}/pay', [ExpenseApiController::class, 'pay']);
+            Route::post('/{expense}/void', [ExpenseApiController::class, 'void']);
+        });
     });
 });

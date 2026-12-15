@@ -81,6 +81,7 @@ class CustomerOrderController extends Controller
             foreach ($itemsData as $item) {
                 $product = Product::where('restaurant_id', $restaurant->id)
                     ->where('id', $item['product_id'])
+                    ->where('is_available', true)
                     ->firstOrFail();
 
                 $qty = (int) $item['quantity'];
