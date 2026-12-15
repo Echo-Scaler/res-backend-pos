@@ -21,13 +21,18 @@ class Product extends Model
         'cost_price',
         'image_url',
         'is_available',
+        'is_age_restricted',
+        'track_inventory',
+        'kds_station',
         'preparation_time',
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
-        'cost_price' => 'decimal:2',
+        'price' => 'integer',
+        'cost_price' => 'integer',
         'is_available' => 'boolean',
+        'is_age_restricted' => 'boolean',
+        'track_inventory' => 'boolean',
         'preparation_time' => 'integer',
     ];
 
