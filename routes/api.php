@@ -5,9 +5,9 @@ use App\Http\Controllers\Api\ExpenseApiController;
 use App\Http\Controllers\Api\ReportApiController;
 use Illuminate\Support\Facades\Route;
 
-// Public Endpoints
-Route::post('/setup', [AuthController::class, 'setup']);
-Route::post('/login', [AuthController::class, 'login']);
+// Public Endpoints (Brute-force rate limited)
+Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:5,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 // Authenticated Endpoints (Sanctum)
 Route::middleware('auth:sanctum')->group(function () {
