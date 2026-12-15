@@ -274,14 +274,16 @@
         .header-center {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 0.85rem;
             flex: 1;
+            min-width: 0;
             margin-left: 0.5rem;
         }
 
         .btn-toggle-sidebar {
-            width: 38px;
-            height: 38px;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
             border-radius: var(--radius-sm);
             border: 1px solid var(--border-color);
             background-color: var(--bg-card);
@@ -326,52 +328,52 @@
             transform: translateY(-1px);
         }
 
-        .header-search {
-            position: relative;
-            max-width: 320px;
-            width: 100%;
-        }
-
-        .header-search input {
-            width: 100%;
-            height: 38px;
+        .header-search-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            flex: 1;
+            min-width: 140px;
+            max-width: 280px;
+            height: 40px;
+            padding: 0 0.75rem 0 0.9rem;
             background-color: var(--bg-body);
             border: 1px solid var(--border-color);
             border-radius: 9999px;
-            padding: 0 2.5rem 0 2.25rem;
+            color: var(--text-muted);
             font-size: 0.85rem;
-            color: var(--text-main);
-            outline: none;
+            cursor: pointer;
             transition: var(--transition);
         }
 
-        .header-search input:focus {
+        .header-search-btn:hover {
             border-color: var(--primary);
             background-color: var(--bg-card);
-            box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
+            color: var(--text-main);
         }
 
-        .header-search-icon {
-            position: absolute;
-            left: 0.85rem;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--text-muted);
-            font-size: 1rem;
-            pointer-events: none;
+        .header-search-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 0;
+        }
+
+        .header-search-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .header-search-badge {
-            position: absolute;
-            right: 0.75rem;
-            top: 50%;
-            transform: translateY(-50%);
+            flex-shrink: 0;
             background-color: var(--border-color);
             color: var(--text-muted);
             font-size: 0.7rem;
             font-weight: 700;
-            padding: 0.15rem 0.4rem;
-            border-radius: 4px;
+            padding: 0.15rem 0.45rem;
+            border-radius: 6px;
         }
 
         /* Header Right Controls */
@@ -379,11 +381,14 @@
             display: flex;
             align-items: center;
             gap: 0.65rem;
+            margin-left: 1rem;
+            flex-shrink: 0;
         }
 
         .header-btn {
-            width: 38px;
-            height: 38px;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
             border-radius: 50%;
             border: 1px solid var(--border-color);
             background-color: var(--bg-card);
@@ -966,11 +971,13 @@
                     <span>New Order</span>
                 </a>
 
-                <div class="header-search">
-                    <i class="ti ti-search header-search-icon"></i>
-                    <input type="text" placeholder="Search orders, tables, items...">
-                    <span class="header-search-badge">⌘K</span>
-                </div>
+                <button type="button" class="header-search-btn" id="header-search-trigger" onclick="openCommandPalette()" aria-label="Open quick navigation command palette">
+                    <span class="header-search-left">
+                        <i class="ti ti-search" style="font-size: 1rem; flex-shrink: 0;"></i>
+                        <span class="header-search-label">Quick jump...</span>
+                    </span>
+                    <kbd class="header-search-badge">⌘K</kbd>
+                </button>
             </div>
 
             <div class="header-right">
@@ -979,8 +986,8 @@
                     $currentLocale = app()->getLocale();
                 @endphp
                 <div class="dropdown" id="dropdown-language">
-                    <button type="button" class="header-btn" title="{{ __('Language') }}" style="gap: 0.35rem; width: auto; padding: 0 0.65rem; font-weight: 700; font-size: 0.8rem;">
-                        <span style="font-size: 1rem;">{{ $currentLocale === 'my' ? '🇲🇲' : '🇬🇧' }}</span>
+                    <button type="button" class="header-btn" title="{{ __('Language') }}" style="gap: 0.35rem; width: auto; padding: 0 0.75rem; font-weight: 700; font-size: 0.8rem;">
+                        <i class="ti ti-world" style="font-size: 1rem; color: var(--primary);"></i>
                         <span>{{ $currentLocale === 'my' ? 'မြန်မာ' : 'EN' }}</span>
                         <i class="ti ti-chevron-down" style="font-size: 0.75rem;"></i>
                     </button>
@@ -1003,45 +1010,55 @@
 
                 <!-- Notifications Dropdown -->
                 <div class="dropdown" id="dropdown-notifications">
-                    <button type="button" class="header-btn" id="notification_popup" title="Notifications">
+                    <button type="button" class="header-btn" id="notification_popup" title="Notifications" aria-label="Floor Notifications">
                         <i class="ti ti-bell"></i>
-                        <span class="btn-badge-dot"></span>
+                        <span class="btn-badge-dot" id="notif-bell-dot"></span>
                     </button>
-                    <div class="dropdown-menu" style="width: 320px; right: 0;">
-                        <div class="dropdown-header" style="display: flex; justify-content: space-between; align-items: center;">
-                            <h6 style="font-size: 0.9rem; font-weight: 700;">Floor Notifications</h6>
-                            <span style="font-size: 0.7rem; background: var(--primary-light); color: var(--primary); font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 9999px;">3 New</span>
+                    <div class="dropdown-menu" style="width: 340px; right: 0;" onclick="event.stopPropagation()">
+                        <div class="dropdown-header" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <h6 style="font-size: 0.9rem; font-weight: 700;">Floor Notifications</h6>
+                                <span id="notif-count-badge" style="font-size: 0.7rem; background: var(--primary-light); color: var(--primary); font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 9999px;">3 New</span>
+                            </div>
+                            <button type="button" id="notif-mark-all" onclick="markAllNotificationsRead()" style="background: none; border: none; color: var(--primary); font-size: 0.75rem; font-weight: 700; cursor: pointer;">Mark all read</button>
                         </div>
-                        <div style="max-height: 240px; overflow-y: auto;">
-                            <div style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.75rem;">
+                        <div id="notif-list" style="max-height: 260px; overflow-y: auto;">
+                            <div class="notif-item" data-notif-id="notif-kitchen-ready" onclick="dismissNotification('notif-kitchen-ready')" style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.75rem; cursor: pointer; align-items: flex-start;">
                                 <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--info-light); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <i class="ti ti-soup"></i>
                                 </div>
-                                <div style="flex: 1;">
+                                <div style="flex: 1; min-width: 0;">
                                     <p style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.15rem;">Kitchen Order Ready</p>
-                                    <p style="font-size: 0.75rem; color: var(--text-muted);">Table 04 items cooked & plated</p>
+                                    <p style="font-size: 0.75rem; color: var(--text-muted);">Table 04 items cooked &amp; plated</p>
                                     <span style="font-size: 0.7rem; color: var(--text-light);"><i class="ti ti-clock me-1"></i>3 min ago</span>
                                 </div>
+                                <button type="button" aria-label="Mark notification read" onclick="event.stopPropagation(); dismissNotification('notif-kitchen-ready')" style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.2rem; font-size: 0.95rem;" title="Mark as read"><i class="ti ti-x"></i></button>
                             </div>
-                            <div style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.75rem;">
+                            <div class="notif-item" data-notif-id="notif-low-stock" onclick="dismissNotification('notif-low-stock')" style="padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.75rem; cursor: pointer; align-items: flex-start;">
                                 <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--danger-light); color: var(--danger); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <i class="ti ti-alert-triangle"></i>
                                 </div>
-                                <div style="flex: 1;">
+                                <div style="flex: 1; min-width: 0;">
                                     <p style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.15rem;">Low-Stock Warning</p>
                                     <p style="font-size: 0.75rem; color: var(--text-muted);">Cooking Oil under 4 Liters safe limit</p>
                                     <span style="font-size: 0.7rem; color: var(--text-light);"><i class="ti ti-clock me-1"></i>15 min ago</span>
                                 </div>
+                                <button type="button" aria-label="Mark notification read" onclick="event.stopPropagation(); dismissNotification('notif-low-stock')" style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.2rem; font-size: 0.95rem;" title="Mark as read"><i class="ti ti-x"></i></button>
                             </div>
-                            <div style="padding: 0.75rem 1rem; display: flex; gap: 0.75rem;">
+                            <div class="notif-item" data-notif-id="notif-payment-done" onclick="dismissNotification('notif-payment-done')" style="padding: 0.75rem 1rem; display: flex; gap: 0.75rem; cursor: pointer; align-items: flex-start;">
                                 <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--success-light); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <i class="ti ti-cash"></i>
                                 </div>
-                                <div style="flex: 1;">
+                                <div style="flex: 1; min-width: 0;">
                                     <p style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.15rem;">Payment Completed</p>
                                     <p style="font-size: 0.75rem; color: var(--text-muted);">Table 12 bill settled with KBZPay QR</p>
                                     <span style="font-size: 0.7rem; color: var(--text-light);"><i class="ti ti-clock me-1"></i>32 min ago</span>
                                 </div>
+                                <button type="button" aria-label="Mark notification read" onclick="event.stopPropagation(); dismissNotification('notif-payment-done')" style="background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.2rem; font-size: 0.95rem;" title="Mark as read"><i class="ti ti-x"></i></button>
+                            </div>
+                            <div id="notif-empty-state" style="display: none; padding: 1.75rem 1rem; text-align: center; color: var(--text-muted); font-size: 0.82rem;">
+                                <i class="ti ti-circle-check" style="font-size: 1.4rem; color: var(--success); display: block; margin-bottom: 0.35rem;"></i>
+                                All caught up — no unread notifications.
                             </div>
                         </div>
                         <div style="padding: 0.5rem; text-align: center; border-top: 1px solid var(--border-color);">
@@ -1173,6 +1190,22 @@
                         <div class="sidebar-link-content">
                             <i class="ti ti-tools-kitchen-2"></i>
                             <span>{{ __('Menu & Products') }}</span>
+                        </div>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('kiosk.index') }}" target="_blank" class="sidebar-link {{ request()->routeIs('kiosk.*') ? 'active' : '' }}">
+                        <div class="sidebar-link-content">
+                            <i class="ti ti-device-tablet"></i>
+                            <span>{{ __('Self-Checkout Kiosk') }}</span>
+                        </div>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('kds.index') }}" target="_blank" class="sidebar-link {{ request()->routeIs('kds.*') ? 'active' : '' }}">
+                        <div class="sidebar-link-content">
+                            <i class="ti ti-chef-hat"></i>
+                            <span>{{ __('Kitchen Display (KDS)') }}</span>
                         </div>
                     </a>
                 </li>
@@ -1462,6 +1495,110 @@
                 setTheme(current === 'dark' ? 'light' : 'dark');
             });
         }
+    </script>
+
+    <!-- 2026 Global Command Palette (⌘K / Ctrl+K) -->
+    <div id="cmd-palette" role="dialog" aria-modal="true" aria-label="Quick POS Navigation" style="display:none; position:fixed; inset:0; background:rgba(5,8,14,0.72); backdrop-filter:blur(4px); z-index:9999; place-items:start center; padding-top:10vh;">
+        <div style="width:100%; max-width:560px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; box-shadow:var(--shadow-lg); overflow:hidden;">
+            <div style="padding:0.85rem 1rem; border-bottom:1px solid var(--border-color); display:flex; align-items:center; gap:0.65rem;">
+                <i class="ti ti-search" style="color:var(--primary); font-size:1.2rem;"></i>
+                <input id="cmd-input" type="text" placeholder="Type a module (e.g. Kiosk, KDS, Tables, Customers, Tax)..." style="flex:1; background:transparent; border:none; outline:none; color:var(--text-main); font-size:0.95rem;">
+                <kbd style="font-size:0.7rem; padding:0.15rem 0.45rem; border-radius:6px; border:1px solid var(--border-color); color:var(--text-muted);">ESC</kbd>
+            </div>
+            <div id="cmd-results" style="max-height:340px; overflow-y:auto; padding:0.5rem;"></div>
+        </div>
+    </div>
+
+    <script>
+        const cmdRoutes = [
+            { label: 'Dashboard', hint: 'Executive KPIs & Analytics', url: '{{ route('admin.dashboard') }}', icon: 'ti-layout-dashboard' },
+            { label: 'Table Floor Plan', hint: 'Dining tables & QR stands', url: '{{ route('admin.tables.index') }}', icon: 'ti-layout-grid' },
+            { label: 'Kitchen Pass & Orders', hint: 'Active orders & slip reprints', url: '{{ route('admin.orders.index') }}', icon: 'ti-receipt' },
+            { label: 'Self-Checkout Kiosk', hint: 'Takeaway pre-pay & Dine-In bill scan', url: '{{ route('kiosk.index') }}', icon: 'ti-device-tablet' },
+            { label: 'Kitchen Display (KDS)', hint: 'Live station queue & bump ready', url: '{{ route('kds.index') }}', icon: 'ti-chef-hat' },
+            { label: 'Cashier Register', hint: 'Shift drawer & cash settlement', url: '{{ route('cashier.dashboard') }}', icon: 'ti-cash-register' },
+            { label: 'Waiter Floor POS', hint: 'Tableside ordering', url: '{{ route('staff.dashboard') }}', icon: 'ti-tools-kitchen' },
+            { label: 'Customer CRM & Loyalty', hint: 'Members & points ledger', url: '{{ route('admin.customers.index') }}', icon: 'ti-users' },
+            { label: 'Menu & Products', hint: 'Categories, pricing & KDS routing', url: '{{ route('admin.menu.index') }}', icon: 'ti-tools-kitchen-2' },
+            { label: 'Inventory & Stock', hint: 'Stock levels & restock', url: '{{ route('admin.inventory.index') }}', icon: 'ti-box' },
+            { label: 'Restaurant Settings', hint: 'Store profile & 80mm receipt', url: '{{ route('admin.settings.restaurant') }}', icon: 'ti-settings' },
+            { label: 'Tax & Service Charge', hint: '5% tax, rounding & simulator', url: '{{ route('admin.settings.tax') }}', icon: 'ti-percentage' },
+            { label: 'Account Security', hint: '2FA, Master PIN & backups', url: '{{ route('admin.account.security') }}', icon: 'ti-shield-lock' }
+        ];
+        const cmdPalette = document.getElementById('cmd-palette');
+        const cmdInput = document.getElementById('cmd-input');
+        const cmdResults = document.getElementById('cmd-results');
+
+        function openCommandPalette() {
+            cmdPalette.style.display = 'grid';
+            cmdInput.value = '';
+            renderCmdResults('');
+            setTimeout(() => cmdInput.focus(), 20);
+        }
+        function closeCommandPalette() { cmdPalette.style.display = 'none'; }
+        function renderCmdResults(q) {
+            const term = q.trim().toLowerCase();
+            const matches = cmdRoutes.filter(r => !term || r.label.toLowerCase().includes(term) || r.hint.toLowerCase().includes(term));
+            cmdResults.innerHTML = matches.length ? matches.map(r => `
+                <a href="${r.url}" style="display:flex; align-items:center; justify-content:space-between; padding:0.7rem 0.85rem; border-radius:10px; text-decoration:none; color:var(--text-main);" class="shortcut-item">
+                    <span style="display:flex; align-items:center; gap:0.75rem;">
+                        <i class="ti ${r.icon}" style="color:var(--primary); font-size:1.15rem;"></i>
+                        <span><strong style="display:block; font-size:0.9rem;">${r.label}</strong><small style="color:var(--text-muted);">${r.hint}</small></span>
+                    </span>
+                    <i class="ti ti-arrow-right" style="color:var(--text-muted);"></i>
+                </a>
+            `).join('') : '<div style="padding:1.5rem; text-align:center; color:var(--text-muted);">No matching POS module found.</div>';
+        }
+        cmdInput?.addEventListener('input', (e) => renderCmdResults(e.target.value));
+        cmdPalette?.addEventListener('click', (e) => { if (e.target === cmdPalette) closeCommandPalette(); });
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCommandPalette(); }
+            if (e.key === 'Escape' && cmdPalette.style.display === 'grid') closeCommandPalette();
+        });
+
+        // Persistent Floor Notifications (Mark Read / Remove)
+        const NOTIF_STORAGE_KEY = 'pos_read_notifications_v1';
+        function getReadNotifs() {
+            try { return JSON.parse(localStorage.getItem(NOTIF_STORAGE_KEY) || '[]'); } catch { return []; }
+        }
+        function syncNotificationsUI() {
+            const readIds = getReadNotifs();
+            let remaining = 0;
+            document.querySelectorAll('.notif-item').forEach(el => {
+                const id = el.getAttribute('data-notif-id');
+                if (readIds.includes(id)) {
+                    el.remove();
+                } else {
+                    remaining++;
+                }
+            });
+            const badge = document.getElementById('notif-count-badge');
+            const dot = document.getElementById('notif-bell-dot');
+            const empty = document.getElementById('notif-empty-state');
+            const markAllBtn = document.getElementById('notif-mark-all');
+            if (badge) badge.innerText = `${remaining} New`;
+            if (dot) dot.style.display = remaining > 0 ? 'block' : 'none';
+            if (empty) empty.style.display = remaining === 0 ? 'block' : 'none';
+            if (markAllBtn) markAllBtn.style.display = remaining > 0 ? 'inline-block' : 'none';
+        }
+        function dismissNotification(id) {
+            const readIds = getReadNotifs();
+            if (!readIds.includes(id)) {
+                readIds.push(id);
+                localStorage.setItem(NOTIF_STORAGE_KEY, JSON.stringify(readIds));
+            }
+            syncNotificationsUI();
+        }
+        function markAllNotificationsRead() {
+            const readIds = getReadNotifs();
+            document.querySelectorAll('.notif-item').forEach(el => {
+                const id = el.getAttribute('data-notif-id');
+                if (id && !readIds.includes(id)) readIds.push(id);
+            });
+            localStorage.setItem(NOTIF_STORAGE_KEY, JSON.stringify(readIds));
+            syncNotificationsUI();
+        }
+        syncNotificationsUI();
     </script>
     @stack('scripts')
 </body>
