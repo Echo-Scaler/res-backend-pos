@@ -3,10 +3,11 @@
 use App\Http\Controllers\Web\AccountSecurityController;
 use App\Http\Controllers\Web\AdminAuthController;
 use App\Http\Controllers\Web\AdminDashboardController;
-use App\Http\Controllers\Web\AdminModuleController;
 use App\Http\Controllers\Web\AuditLogController;
+use App\Http\Controllers\Web\BusinessSettingsController;
 use App\Http\Controllers\Web\CashDrawerController;
 use App\Http\Controllers\Web\CashierCheckoutController;
+use App\Http\Controllers\Web\CustomerController;
 use App\Http\Controllers\Web\CustomerOrderController;
 use App\Http\Controllers\Web\DiningTableController;
 use App\Http\Controllers\Web\EmployeeController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Web\KdsController;
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\MenuController;
 use App\Http\Controllers\Web\OrderVerificationController;
+use App\Http\Controllers\Web\PaymentManagementController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\RestaurantSettingsController;
 use App\Http\Controllers\Web\RoleDashboardController;
@@ -48,8 +50,13 @@ Route::middleware(['auth', 'role:OWNER'])->prefix('admin')->name('admin.')->grou
     Route::get('/roles-permissions', [RolePermissionController::class, 'index'])->name('roles.permissions');
     Route::post('/roles-permissions/update-role', [RolePermissionController::class, 'updateRole'])->name('roles.permissions.updateRole');
     Route::post('/roles-permissions/toggle-permission', [RolePermissionController::class, 'togglePermission'])->name('roles.permissions.togglePermission');
-    Route::get('/payments', [AdminModuleController::class, 'show'])->defaults('module', 'payments')->name('payments.index');
-    Route::get('/customers', [AdminModuleController::class, 'show'])->defaults('module', 'customers')->name('customers.index');
+    Route::get('/payments', [PaymentManagementController::class, 'index'])->name('payments.index');
+    Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+    Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
+    Route::get('/customers/lookup', [CustomerController::class, 'lookupByPhone'])->name('customers.lookup');
+    Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+    Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+    Route::post('/customers/{customer}/points', [CustomerController::class, 'adjustPoints'])->name('customers.points');
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/data', [ReportController::class, 'apiData'])->name('reports.data');
     Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
@@ -57,7 +64,8 @@ Route::middleware(['auth', 'role:OWNER'])->prefix('admin')->name('admin.')->grou
     Route::post('/settings/tax', [TaxServiceSettingController::class, 'update'])->name('settings.tax.update');
     Route::get('/settings/tax/data', [TaxServiceSettingController::class, 'apiData'])->name('settings.tax.data');
     Route::post('/settings/tax/simulate', [TaxServiceSettingController::class, 'simulate'])->name('settings.tax.simulate');
-    Route::get('/settings/business', [AdminModuleController::class, 'show'])->defaults('module', 'business-settings')->name('settings.business');
+    Route::get('/settings/business', [BusinessSettingsController::class, 'edit'])->name('settings.business');
+    Route::post('/settings/business', [BusinessSettingsController::class, 'update'])->name('settings.business.update');
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.logs');
     Route::get('/audit-logs/export', [AuditLogController::class, 'exportCsv'])->name('audit.logs.export');
     Route::get('/audit-logs/data', [AuditLogController::class, 'apiData'])->name('audit.logs.data');
@@ -147,14 +155,25 @@ Route::middleware(['auth', 'role:OWNER|MANAGER|CASHIER|STAFF'])->prefix('admin/o
 
 // Customer Mobile QR Scan Routes (Public Web Menu & Self-Ordering)
 Route::get('/order/table/{qr_token}', [CustomerOrderController::class, 'show'])->name('customer.order.table');
-Route::post('/order/table/{qr_token}', [CustomerOrderController::class, 'store'])->name('customer.order.submit');
+Route::post('/order/table/{qr_token}', [CustomerOrderController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('customer.order.submit');
 
 // Self-Checkout Kiosk Routes (Takeaway Pre-Pay & Dine-In Bill Scan Post-Pay)
 Route::prefix('kiosk')->name('kiosk.')->group(function () {
     Route::get('/', [SelfCheckoutKioskController::class, 'index'])->name('index');
-    Route::get('/lookup/{orderNumber}', [SelfCheckoutKioskController::class, 'lookupOrder'])->name('lookup');
-    Route::post('/takeaway', [SelfCheckoutKioskController::class, 'storeTakeaway'])->name('takeaway.store');
-    Route::post('/orders/{order}/settle', [SelfCheckoutKioskController::class, 'settleOrder'])->name('orders.settle');
+    Route::get('/lookup/{orderNumber}', [SelfCheckoutKioskController::class, 'lookupOrder'])
+        ->middleware('throttle:30,1')
+        ->name('lookup');
+    Route::post('/takeaway', [SelfCheckoutKioskController::class, 'storeTakeaway'])
+        ->middleware('throttle:15,1')
+        ->name('takeaway.store');
+    Route::post('/orders/{order}/settle', [SelfCheckoutKioskController::class, 'settleOrder'])
+        ->middleware('throttle:15,1')
+        ->name('orders.settle');
+    Route::post('/orders/{order}/void-item', [SelfCheckoutKioskController::class, 'voidOrderItem'])
+        ->middleware('throttle:10,1')
+        ->name('orders.voidItem');
 });
 
 // Kitchen Display System (KDS) Auto-Dispatch Screen
@@ -178,7 +197,9 @@ Route::middleware(['auth', 'role:OWNER|MANAGER|CASHIER'])->prefix('cashier')->na
         return redirect()->route('cashier.dashboard');
     });
     Route::get('/dashboard', [CashierCheckoutController::class, 'index'])->name('dashboard');
+    Route::get('/live-state', [CashierCheckoutController::class, 'liveState'])->name('liveState');
     Route::get('/orders/{order}/details', [CashierCheckoutController::class, 'getOrderDetails'])->name('orders.details');
+    Route::post('/orders/{order}/split', [CashierCheckoutController::class, 'splitBill'])->name('orders.split');
     Route::post('/orders/{order}/settle', [CashierCheckoutController::class, 'settleOrder'])->name('orders.settle');
     Route::get('/orders/{order}/receipt', [CashierCheckoutController::class, 'printReceipt'])->name('orders.receipt');
 

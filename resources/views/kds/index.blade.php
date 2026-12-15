@@ -159,6 +159,9 @@
 
 <script>
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
 let activeStation = @json($station ?? '');
 
 function selectStation(station, btn) {
@@ -192,24 +195,24 @@ function renderTickets(tickets) {
         const urgency = mins >= 10 ? 'urgent' : (mins >= 5 ? 'warn' : '');
         const loc = t.order?.table_number ? `Table ${t.order.table_number}` : (t.order?.pickup_token ? `Token ${t.order.pickup_token}` : 'Kiosk');
         const itemsHtml = (t.items_snapshot || []).map(i => `
-            <li><strong>${i.quantity}×</strong> ${i.item_name}
-                ${i.special_notes ? `<div class="note">Note: ${i.special_notes}</div>` : ''}
+            <li><strong>${Number(i.quantity)}×</strong> ${escapeHtml(i.item_name)}
+                ${i.special_notes ? `<div class="note">Note: ${escapeHtml(i.special_notes)}</div>` : ''}
             </li>
         `).join('');
 
         return `
-            <article class="ticket ${urgency}" id="ticket-${t.id}" data-station="${t.station}">
+            <article class="ticket ${urgency}" id="ticket-${Number(t.id)}" data-station="${escapeHtml(t.station)}">
                 <div>
                     <div class="ticket-head">
                         <div>
-                            <div class="loc-badge">${loc}</div>
-                            <div class="station-tag">${t.station} • Round #${t.round_number}</div>
+                            <div class="loc-badge">${escapeHtml(loc)}</div>
+                            <div class="station-tag">${escapeHtml(t.station)} • Round #${Number(t.round_number)}</div>
                         </div>
                         <span class="timer-pill tabular">${mins}m</span>
                     </div>
                     <ul class="items">${itemsHtml}</ul>
                 </div>
-                <button type="button" class="bump-btn" onclick="bumpTicket(${t.id})">Bump / Mark Ready</button>
+                <button type="button" class="bump-btn" onclick="bumpTicket(${Number(t.id)})">Bump / Mark Ready</button>
             </article>
         `;
     }).join('');

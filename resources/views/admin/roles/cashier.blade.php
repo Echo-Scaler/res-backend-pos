@@ -1208,5 +1208,21 @@
             form.submit();
         }
     }
+
+    // Real-time 5s Counter POS Sync (auto-refreshes when table orders or Kiosk cash queue changes)
+    let lastLiveSignature = null;
+    setInterval(async () => {
+        try {
+            const modalOpen = document.querySelector('.modal-backdrop-custom[style*="display: flex"], .modal-backdrop-custom.open');
+            if (modalOpen) return;
+            const res = await fetch('{{ route('cashier.liveState') }}', { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (lastLiveSignature && data.signature && data.signature !== lastLiveSignature) {
+                window.location.reload();
+            }
+            lastLiveSignature = data.signature;
+        } catch {}
+    }, 5000);
 </script>
 @endpush

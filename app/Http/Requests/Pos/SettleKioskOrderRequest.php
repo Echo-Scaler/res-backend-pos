@@ -18,7 +18,7 @@ class SettleKioskOrderRequest extends FormRequest
     {
         return [
             'idempotency_key' => ['required', 'string', 'max:64'],
-            'payment_method' => ['required', 'string', 'in:KBZPAY,WAVEPAY,CARD,CASH_COUNTER'],
+            'payment_method' => ['required', 'string', 'in:KBZPAY,WAVEPAY,AYAPAY,CBPAY,MMQR,CARD,CASH_COUNTER'],
             'kiosk_terminal_id' => ['nullable', 'string', 'max:64'],
             'reference_no' => ['nullable', 'string', 'max:128'],
             'gateway_txn_id' => ['nullable', 'string', 'max:128'],

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pos\SettleOrderRequest;
+use App\Http\Requests\Pos\SplitOrderBillRequest;
 use App\Http\Resources\Pos\CashierOrderResource;
 use App\Http\Resources\Pos\ReceiptResource;
 use App\Models\AuditLog;
@@ -75,6 +76,43 @@ class CashierCheckoutController extends Controller
             ->get();
 
         return view('admin.roles.cashier', compact('user', 'restaurant', 'activeSession', 'activeTables', 'register', 'recentOrders', 'pendingKioskOrders'));
+    }
+
+    /**
+     * Live polling endpoint for real-time Counter POS updates (tables & Kiosk cash queue).
+     */
+    public function liveState(Request $request): JsonResponse
+    {
+        $restaurantId = $request->user()->restaurant_id;
+
+        $activeTables = DiningTable::where('restaurant_id', $restaurantId)
+            ->whereIn('status', ['OCCUPIED', 'BILLING'])
+            ->with('currentOrder')
+            ->orderBy('table_number')
+            ->get()
+            ->map(fn (DiningTable $t) => [
+                'id' => $t->id,
+                'table_number' => $t->table_number,
+                'status' => $t->status,
+                'order_id' => $t->current_order_id,
+                'order_number' => $t->currentOrder?->order_number,
+                'total_amount' => (int) ($t->currentOrder?->total_amount ?? 0),
+            ]);
+
+        $pendingKioskOrders = Order::where('restaurant_id', $restaurantId)
+            ->where('channel', 'KIOSK')
+            ->where('status', 'PENDING')
+            ->where('payment_status', 'UNPAID')
+            ->latest('id')
+            ->get(['id', 'order_number', 'pickup_token', 'total_amount', 'created_at']);
+
+        return response()->json([
+            'success' => true,
+            'active_tables' => $activeTables,
+            'pending_kiosk_orders' => $pendingKioskOrders,
+            'pending_billing_count' => $activeTables->where('status', 'BILLING')->count(),
+            'signature' => md5($activeTables->toJson().$pendingKioskOrders->toJson()),
+        ]);
     }
 
     /**
@@ -267,6 +305,40 @@ class CashierCheckoutController extends Controller
             return redirect()->route('cashier.orders.receipt', $order)
                 ->with('success', "Order #{$order->order_number} ငွေရှင်းပြီးစီးပါပြီ။");
         });
+    }
+
+    /**
+     * Zero-Penny-Drift N-Way Equal Split-Bill calculation in integer MMK.
+     */
+    public function splitBill(SplitOrderBillRequest $request, Order $order): JsonResponse
+    {
+        $user = $request->user();
+        if ($order->restaurant_id !== $user->restaurant_id) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
+        }
+
+        $splitCount = (int) $request->validated('split_count');
+        $total = (int) $order->total_amount;
+        $baseShare = intdiv($total, $splitCount);
+        $remainder = $total % $splitCount;
+
+        $shares = [];
+        for ($i = 0; $i < $splitCount; $i++) {
+            $amount = $baseShare + ($i < $remainder ? 1 : 0);
+            $shares[] = [
+                'guest_index' => $i + 1,
+                'amount' => $amount,
+                'amount_formatted' => number_format($amount, 0).' MMK',
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'order_number' => $order->order_number,
+            'total_amount' => $total,
+            'split_count' => $splitCount,
+            'shares' => $shares,
+        ]);
     }
 
     /**

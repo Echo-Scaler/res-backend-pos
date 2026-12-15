@@ -75,10 +75,10 @@
     /* Tabs Navigation */
     .tax-tabs-nav {
         display: flex;
-        gap: 0.5rem;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.5rem;
         border-bottom: 1px solid var(--border-color);
         margin-bottom: 1.75rem;
-        overflow-x: auto;
         padding-bottom: 0.25rem;
     }
 

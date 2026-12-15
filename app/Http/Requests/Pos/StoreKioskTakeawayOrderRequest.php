@@ -20,7 +20,7 @@ class StoreKioskTakeawayOrderRequest extends FormRequest
             'restaurant_id' => ['required', 'integer', 'exists:restaurants,id'],
             'idempotency_key' => ['required', 'string', 'max:64'],
             'kiosk_terminal_id' => ['nullable', 'string', 'max:64'],
-            'payment_method' => ['required', 'string', 'in:KBZPAY,WAVEPAY,CARD,CASH_COUNTER'],
+            'payment_method' => ['required', 'string', 'in:KBZPAY,WAVEPAY,AYAPAY,CBPAY,MMQR,CARD,CASH_COUNTER'],
             'reference_no' => ['nullable', 'string', 'max:128'],
             'attendant_pin' => ['nullable', 'string', 'max:10'],
             'items' => ['required', 'array', 'min:1'],

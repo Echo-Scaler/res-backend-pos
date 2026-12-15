@@ -68,6 +68,11 @@ class Restaurant extends Model
         'printer_paper_width',
         'auto_kick_drawer',
         'auto_print_receipt',
+        'kitchen_printer_ip',
+        'counter_printer_ip',
+        'kiosk_idle_timeout_seconds',
+        'kds_auto_dispatch',
+        'table_dirty_after_checkout',
         'is_active',
     ];
 
@@ -87,6 +92,9 @@ class Restaurant extends Model
             'is_qr_order_enabled' => 'boolean',
             'auto_kick_drawer' => 'boolean',
             'auto_print_receipt' => 'boolean',
+            'kiosk_idle_timeout_seconds' => 'integer',
+            'kds_auto_dispatch' => 'boolean',
+            'table_dirty_after_checkout' => 'boolean',
             'operating_days' => 'array',
             'default_tax_percent' => 'float',
             'default_service_charge_percent' => 'float',
