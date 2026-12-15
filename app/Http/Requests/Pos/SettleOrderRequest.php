@@ -16,7 +16,16 @@ class SettleOrderRequest extends FormRequest
         return [
             'payment_method' => ['required', 'string', 'in:CASH,KBZPAY,WAVEPAY,AYAPAY,CBPAY,MMQR,CARD,SPLIT'],
             'discount_type' => ['nullable', 'string', 'in:NONE,PERCENT,FIXED'],
-            'discount_value' => ['nullable', 'numeric', 'min:0'],
+            'discount_value' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($this->input('discount_type') === 'PERCENT' && (float) $value > 100) {
+                        $fail('Discount percentage cannot exceed 100%.');
+                    }
+                },
+            ],
             'amount_tendered' => ['nullable', 'integer', 'min:0'],
             'reference_no' => ['nullable', 'string', 'max:100'],
             'split_cash_amount' => ['nullable', 'integer', 'min:0'],

@@ -137,6 +137,7 @@ class SecurityRealtimeOverrideTest extends TestCase
 
         // Wrong PIN rejected
         $this->postJson(route('kiosk.orders.voidItem', $order), [
+            'restaurant_id' => $this->restaurant->id,
             'order_item_id' => $item1->id,
             'attendant_pin' => '0000',
             'void_reason' => 'Wrong order',
@@ -144,6 +145,7 @@ class SecurityRealtimeOverrideTest extends TestCase
 
         // Valid Staff PIN voids item and recalculates totals
         $this->postJson(route('kiosk.orders.voidItem', $order), [
+            'restaurant_id' => $this->restaurant->id,
             'order_item_id' => $item1->id,
             'attendant_pin' => '9876',
             'void_reason' => 'Guest changed mind',

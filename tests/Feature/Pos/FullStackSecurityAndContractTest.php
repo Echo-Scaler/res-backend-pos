@@ -262,5 +262,26 @@ class FullStackSecurityAndContractTest extends TestCase
             'idempotency_key' => (string) Str::uuid(),
             'items' => [['product_id' => $hiddenProduct->id, 'quantity' => 1]],
         ])->assertNotFound();
+
+        // /api/setup must be locked (403) once a restaurant already exists
+        $this->postJson('/api/setup', [
+            'restaurant_name' => 'Rogue Bistro',
+            'owner_name' => 'Attacker',
+            'owner_email' => 'attacker@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertForbidden();
+
+        // Kiosk lookup without restaurant_id must be rejected (422)
+        $this->getJson(route('kiosk.lookup', ['orderNumber' => $orderA->order_number]))
+            ->assertStatus(422);
+
+        // Cashier discount > 100% must fail validation (422)
+        $this->actingAs($this->cashierA)->postJson(route('cashier.orders.settle', $orderA), [
+            'payment_method' => 'CASH',
+            'discount_type' => 'PERCENT',
+            'discount_value' => 150,
+            'amount_tendered' => 3500,
+        ])->assertStatus(422)->assertJsonValidationErrors(['discount_value']);
     }
 }

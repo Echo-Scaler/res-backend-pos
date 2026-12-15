@@ -181,10 +181,11 @@ class SelfCheckoutAndTableOrderTest extends TestCase
 
         $order = Order::first();
 
-        $lookup = $this->getJson(route('kiosk.lookup', $order->order_number));
+        $lookup = $this->getJson(route('kiosk.lookup', ['orderNumber' => $order->order_number, 'restaurant_id' => $this->restaurant->id]));
         $lookup->assertOk()->assertJson(['success' => true]);
 
         $settle = $this->postJson(route('kiosk.orders.settle', $order), [
+            'restaurant_id' => $this->restaurant->id,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'KBZPAY',
         ]);

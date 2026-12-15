@@ -17,6 +17,7 @@ class SettleKioskOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'restaurant_id' => ['required', 'integer', 'exists:restaurants,id'],
             'idempotency_key' => ['required', 'string', 'max:64'],
             'payment_method' => ['required', 'string', 'in:KBZPAY,WAVEPAY,AYAPAY,CBPAY,MMQR,CARD,CASH_COUNTER'],
             'kiosk_terminal_id' => ['nullable', 'string', 'max:64'],

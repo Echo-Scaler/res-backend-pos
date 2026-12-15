@@ -46,9 +46,15 @@ class SelfCheckoutKioskController extends Controller
     public function lookupOrder(Request $request, string $orderNumber): JsonResponse
     {
         $restaurantId = $request->integer('restaurant_id');
+        if ($restaurantId <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kiosk restaurant_id is required.',
+            ], 422);
+        }
 
         $order = Order::where('order_number', trim($orderNumber))
-            ->when($restaurantId > 0, fn ($q) => $q->where('restaurant_id', $restaurantId))
+            ->where('restaurant_id', $restaurantId)
             ->with(['items', 'restaurant'])
             ->first();
 
@@ -255,12 +261,11 @@ class SelfCheckoutKioskController extends Controller
         Order $order,
         InventoryLedgerService $inventoryLedgerService,
     ): JsonResponse {
-        $restaurantId = $request->integer('restaurant_id');
-        if ($restaurantId > 0 && $order->restaurant_id !== $restaurantId) {
+        $validated = $request->validated();
+        $restaurantId = (int) $validated['restaurant_id'];
+        if ($order->restaurant_id !== $restaurantId) {
             return response()->json(['success' => false, 'message' => 'Unauthorized order terminal.'], 403);
         }
-
-        $validated = $request->validated();
         $idempotencyKey = $validated['idempotency_key'];
 
         $existingPayment = Payment::where('idempotency_key', $idempotencyKey)->first();
@@ -357,8 +362,9 @@ class SelfCheckoutKioskController extends Controller
      */
     public function voidOrderItem(VoidKioskOrderItemRequest $request, Order $order): JsonResponse
     {
-        $restaurantId = $request->integer('restaurant_id');
-        if ($restaurantId > 0 && $order->restaurant_id !== $restaurantId) {
+        $validated = $request->validated();
+        $restaurantId = (int) $validated['restaurant_id'];
+        if ($order->restaurant_id !== $restaurantId) {
             return response()->json(['success' => false, 'message' => 'Unauthorized order terminal.'], 403);
         }
 
@@ -368,8 +374,6 @@ class SelfCheckoutKioskController extends Controller
                 'message' => 'Cannot void items on an already settled order.',
             ], 422);
         }
-
-        $validated = $request->validated();
         $approver = $this->verifyAttendantPin($order->restaurant_id, $validated['attendant_pin']);
         if (! $approver) {
             return response()->json([

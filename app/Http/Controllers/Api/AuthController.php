@@ -21,6 +21,12 @@ class AuthController extends Controller
      */
     public function setup(SetupRequest $request): JsonResponse
     {
+        if (Restaurant::exists()) {
+            return response()->json([
+                'message' => 'Initial restaurant setup is already completed.',
+            ], 403);
+        }
+
         return DB::transaction(function () use ($request) {
             $slug = Str::slug($request->restaurant_name);
             if (Restaurant::where('slug', $slug)->exists()) {
