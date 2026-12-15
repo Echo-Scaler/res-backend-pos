@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pos;
 
+use App\Http\Controllers\Web\SelfCheckoutKioskController;
 use App\Models\Category;
 use App\Models\DiningTable;
 use App\Models\Order;
@@ -94,6 +95,7 @@ class SecurityRealtimeOverrideTest extends TestCase
 
         $this->postJson(route('kiosk.takeaway.store'), [
             'restaurant_id' => $this->restaurant->id,
+            'kiosk_token' => SelfCheckoutKioskController::signTerminalToken($this->restaurant->id),
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'CASH_COUNTER',
             'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
@@ -135,9 +137,12 @@ class SecurityRealtimeOverrideTest extends TestCase
             'subtotal' => 4000,
         ]);
 
+        $kioskToken = SelfCheckoutKioskController::signTerminalToken($this->restaurant->id);
+
         // Wrong PIN rejected
         $this->postJson(route('kiosk.orders.voidItem', $order), [
             'restaurant_id' => $this->restaurant->id,
+            'kiosk_token' => $kioskToken,
             'order_item_id' => $item1->id,
             'attendant_pin' => '0000',
             'void_reason' => 'Wrong order',
@@ -146,6 +151,7 @@ class SecurityRealtimeOverrideTest extends TestCase
         // Valid Staff PIN voids item and recalculates totals
         $this->postJson(route('kiosk.orders.voidItem', $order), [
             'restaurant_id' => $this->restaurant->id,
+            'kiosk_token' => $kioskToken,
             'order_item_id' => $item1->id,
             'attendant_pin' => '9876',
             'void_reason' => 'Guest changed mind',

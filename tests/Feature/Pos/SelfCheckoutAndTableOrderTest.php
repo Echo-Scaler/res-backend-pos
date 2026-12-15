@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pos;
 
+use App\Http\Controllers\Web\SelfCheckoutKioskController;
 use App\Models\Category;
 use App\Models\DiningTable;
 use App\Models\InventoryItem;
@@ -139,9 +140,12 @@ class SelfCheckoutAndTableOrderTest extends TestCase
 
     public function test_kiosk_takeaway_prepay_generates_token_deducts_ledger_and_enforces_age_pin(): void
     {
+        $kioskToken = SelfCheckoutKioskController::signTerminalToken($this->restaurant->id);
+
         // Age-restricted item without PIN must return 422 ATTENDANT_APPROVAL_REQUIRED
         $blocked = $this->postJson(route('kiosk.takeaway.store'), [
             'restaurant_id' => $this->restaurant->id,
+            'kiosk_token' => $kioskToken,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'KBZPAY',
             'items' => [['product_id' => $this->beer->id, 'quantity' => 1]],
@@ -151,6 +155,7 @@ class SelfCheckoutAndTableOrderTest extends TestCase
         // With valid staff PIN + inventory-tracked item
         $ok = $this->postJson(route('kiosk.takeaway.store'), [
             'restaurant_id' => $this->restaurant->id,
+            'kiosk_token' => $kioskToken,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'KBZPAY',
             'attendant_pin' => '4321',
@@ -181,11 +186,13 @@ class SelfCheckoutAndTableOrderTest extends TestCase
 
         $order = Order::first();
 
-        $lookup = $this->getJson(route('kiosk.lookup', ['orderNumber' => $order->order_number, 'restaurant_id' => $this->restaurant->id]));
+        $kioskToken = SelfCheckoutKioskController::signTerminalToken($this->restaurant->id);
+        $lookup = $this->getJson(route('kiosk.lookup', ['orderNumber' => $order->order_number, 'restaurant_id' => $this->restaurant->id, 'kiosk_token' => $kioskToken]));
         $lookup->assertOk()->assertJson(['success' => true]);
 
         $settle = $this->postJson(route('kiosk.orders.settle', $order), [
             'restaurant_id' => $this->restaurant->id,
+            'kiosk_token' => $kioskToken,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'KBZPAY',
         ]);

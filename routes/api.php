@@ -2,12 +2,16 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ExpenseApiController;
+use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\ReportApiController;
 use Illuminate\Support\Facades\Route;
 
 // Public Endpoints (Brute-force rate limited)
 Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:5,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/v1/payments/webhook/{provider}', [PaymentWebhookController::class, 'handle'])
+    ->middleware('throttle:60,1')
+    ->name('api.payments.webhook');
 
 // Authenticated Endpoints (Sanctum)
 Route::middleware('auth:sanctum')->group(function () {

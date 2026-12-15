@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pos;
 
+use App\Http\Controllers\Web\SelfCheckoutKioskController;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\DiningTable;
@@ -11,6 +12,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Services\TwoFactorAuthService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -115,8 +117,10 @@ class FullStackSecurityAndContractTest extends TestCase
     public function test_form_boundary_and_xss_payload_safety(): void
     {
         // Kiosk Takeaway boundary checks: quantity 0, quantity 51, invalid payment method
+        $kioskTokenA = SelfCheckoutKioskController::signTerminalToken($this->restA->id);
         $this->postJson(route('kiosk.takeaway.store'), [
             'restaurant_id' => $this->restA->id,
+            'kiosk_token' => $kioskTokenA,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'BITCOIN',
             'items' => [['product_id' => $this->productA->id, 'quantity' => 0]],
@@ -124,6 +128,7 @@ class FullStackSecurityAndContractTest extends TestCase
 
         $this->postJson(route('kiosk.takeaway.store'), [
             'restaurant_id' => $this->restA->id,
+            'kiosk_token' => $kioskTokenA,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'KBZPAY',
             'items' => [['product_id' => $this->productA->id, 'quantity' => 51]],
@@ -157,6 +162,7 @@ class FullStackSecurityAndContractTest extends TestCase
         // 1. Guest submits Takeaway Cash Fallback at Kiosk
         $kioskRes = $this->postJson(route('kiosk.takeaway.store'), [
             'restaurant_id' => $this->restA->id,
+            'kiosk_token' => SelfCheckoutKioskController::signTerminalToken($this->restA->id),
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'CASH_COUNTER',
             'items' => [['product_id' => $this->productA->id, 'quantity' => 2]],
@@ -228,10 +234,12 @@ class FullStackSecurityAndContractTest extends TestCase
         ]);
 
         // Kiosk scoped to Rest B cannot lookup or settle Rest A's order
-        $this->getJson(route('kiosk.lookup', ['orderNumber' => $orderA->order_number, 'restaurant_id' => $this->restB->id]))
+        $kioskTokenB = SelfCheckoutKioskController::signTerminalToken($this->restB->id);
+        $this->getJson(route('kiosk.lookup', ['orderNumber' => $orderA->order_number, 'restaurant_id' => $this->restB->id, 'kiosk_token' => $kioskTokenB]))
             ->assertNotFound();
         $this->postJson(route('kiosk.orders.settle', $orderA), [
             'restaurant_id' => $this->restB->id,
+            'kiosk_token' => $kioskTokenB,
             'idempotency_key' => (string) Str::uuid(),
             'payment_method' => 'KBZPAY',
         ])->assertForbidden();
@@ -276,6 +284,10 @@ class FullStackSecurityAndContractTest extends TestCase
         $this->getJson(route('kiosk.lookup', ['orderNumber' => $orderA->order_number]))
             ->assertStatus(422);
 
+        // Kiosk lookup without valid kiosk_token must be rejected (403)
+        $this->getJson(route('kiosk.lookup', ['orderNumber' => $orderA->order_number, 'restaurant_id' => $this->restA->id, 'kiosk_token' => 'bad-token']))
+            ->assertForbidden();
+
         // Cashier discount > 100% must fail validation (422)
         $this->actingAs($this->cashierA)->postJson(route('cashier.orders.settle', $orderA), [
             'payment_method' => 'CASH',
@@ -283,5 +295,68 @@ class FullStackSecurityAndContractTest extends TestCase
             'discount_value' => 150,
             'amount_tendered' => 3500,
         ])->assertStatus(422)->assertJsonValidationErrors(['discount_value']);
+    }
+
+    public function test_web_login_enforces_two_factor_challenge_when_enabled(): void
+    {
+        $secret = TwoFactorAuthService::generateSecretKey();
+        $this->ownerA->forceFill([
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode(['REC-1111'])),
+            'two_factor_confirmed_at' => now(),
+        ])->save();
+
+        // Password login must redirect to 2FA challenge instead of dashboard
+        $loginRes = $this->post(route('admin.login.submit'), [
+            'email' => $this->ownerA->email,
+            'password' => 'password',
+        ]);
+        $loginRes->assertRedirect(route('admin.two-factor.challenge'));
+        $this->assertGuest();
+
+        // Invalid OTP fails
+        $this->post(route('admin.two-factor.verify'), ['code' => '000000'])
+            ->assertSessionHasErrors('code');
+        $this->assertGuest();
+
+        // Valid recovery code completes login
+        $this->post(route('admin.two-factor.verify'), ['code' => 'REC-1111'])
+            ->assertRedirect(route('admin.dashboard'));
+        $this->assertAuthenticatedAs($this->ownerA);
+    }
+
+    public function test_payment_webhook_verifies_hmac_signature_and_settles_order(): void
+    {
+        $order = Order::create([
+            'restaurant_id' => $this->restA->id,
+            'order_number' => 'ORD-WEBHOOK-01',
+            'subtotal' => 7000,
+            'total_amount' => 7000,
+            'status' => 'PENDING',
+            'payment_status' => 'UNPAID',
+        ]);
+
+        $payload = json_encode([
+            'order_number' => 'ORD-WEBHOOK-01',
+            'gateway_txn_id' => 'KBZ-TXN-8899',
+            'amount' => 7000,
+            'status' => 'CAPTURED',
+        ]);
+
+        // Forged signature rejected
+        $this->call('POST', '/api/v1/payments/webhook/kbzpay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_SIGNATURE' => 'forged-sig',
+        ], $payload)->assertUnauthorized();
+
+        // Valid HMAC-SHA256 signature settles order
+        $sig = hash_hmac('sha256', $payload, (string) config('services.payment_webhook_secret', config('app.key')));
+        $this->call('POST', '/api/v1/payments/webhook/kbzpay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_SIGNATURE' => $sig,
+        ], $payload)->assertOk()->assertJson(['success' => true]);
+
+        $this->assertEquals('PAID', $order->fresh()->payment_status);
+        $this->assertDatabaseHas('payments', ['gateway_txn_id' => 'KBZ-TXN-8899']);
     }
 }

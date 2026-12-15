@@ -36,6 +36,10 @@ Route::get('/admin/login', [AdminAuthController::class, 'showLoginForm'])->name(
 Route::post('/admin/login', [AdminAuthController::class, 'login'])
     ->middleware('throttle:5,1')
     ->name('admin.login.submit');
+Route::get('/admin/two-factor-challenge', [AdminAuthController::class, 'showTwoFactorChallenge'])->name('admin.two-factor.challenge');
+Route::post('/admin/two-factor-challenge', [AdminAuthController::class, 'verifyTwoFactorChallenge'])
+    ->middleware('throttle:5,1')
+    ->name('admin.two-factor.verify');
 Route::post('/admin/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
 
 // 1. OWNER Executive Portal & Back-Office

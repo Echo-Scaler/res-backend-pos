@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pos;
 
+use App\Http\Controllers\Web\SelfCheckoutKioskController;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
@@ -47,6 +48,7 @@ class MyanmarPosFeaturesTest extends TestCase
         foreach (['MMQR', 'AYAPAY', 'CBPAY'] as $method) {
             $res = $this->postJson(route('kiosk.takeaway.store'), [
                 'restaurant_id' => $this->restaurant->id,
+                'kiosk_token' => SelfCheckoutKioskController::signTerminalToken($this->restaurant->id),
                 'idempotency_key' => (string) Str::uuid(),
                 'payment_method' => $method,
                 'items' => [['product_id' => $this->product->id, 'quantity' => 1]],

@@ -27,6 +27,16 @@ use Illuminate\View\View;
 
 class SelfCheckoutKioskController extends Controller
 {
+    public static function signTerminalToken(int $restaurantId): string
+    {
+        return hash_hmac('sha256', "kiosk:{$restaurantId}", (string) config('app.key'));
+    }
+
+    private function hasValidTerminalToken(int $restaurantId, ?string $token): bool
+    {
+        return $restaurantId > 0 && is_string($token) && hash_equals(self::signTerminalToken($restaurantId), $token);
+    }
+
     /**
      * Render the Self-Checkout Kiosk UI (Hybrid: Takeaway Pre-Pay + Dine-In Bill Scan).
      */
@@ -36,8 +46,9 @@ class SelfCheckoutKioskController extends Controller
         $categories = Category::where('restaurant_id', $restaurant->id)
             ->with(['products' => fn ($q) => $q->where('is_available', true)])
             ->get();
+        $kioskToken = self::signTerminalToken($restaurant->id);
 
-        return view('kiosk.index', compact('restaurant', 'categories'));
+        return view('kiosk.index', compact('restaurant', 'categories', 'kioskToken'));
     }
 
     /**
@@ -51,6 +62,14 @@ class SelfCheckoutKioskController extends Controller
                 'success' => false,
                 'message' => 'Kiosk restaurant_id is required.',
             ], 422);
+        }
+
+        if (! $this->hasValidTerminalToken($restaurantId, $request->query('kiosk_token') ?: $request->header('X-Kiosk-Token'))) {
+            return response()->json([
+                'success' => false,
+                'code' => 'INVALID_KIOSK_TOKEN',
+                'message' => 'Unauthorized Kiosk terminal.',
+            ], 403);
         }
 
         $order = Order::where('order_number', trim($orderNumber))
@@ -103,6 +122,14 @@ class SelfCheckoutKioskController extends Controller
         InventoryLedgerService $inventoryLedgerService,
     ): JsonResponse {
         $validated = $request->validated();
+        if (! $this->hasValidTerminalToken((int) $validated['restaurant_id'], $request->input('kiosk_token') ?: $request->header('X-Kiosk-Token'))) {
+            return response()->json([
+                'success' => false,
+                'code' => 'INVALID_KIOSK_TOKEN',
+                'message' => 'Unauthorized Kiosk terminal.',
+            ], 403);
+        }
+
         $idempotencyKey = $validated['idempotency_key'];
 
         $existing = Order::where('idempotency_key', $idempotencyKey)->first();
@@ -263,8 +290,8 @@ class SelfCheckoutKioskController extends Controller
     ): JsonResponse {
         $validated = $request->validated();
         $restaurantId = (int) $validated['restaurant_id'];
-        if ($order->restaurant_id !== $restaurantId) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized order terminal.'], 403);
+        if (! $this->hasValidTerminalToken($restaurantId, $request->input('kiosk_token') ?: $request->header('X-Kiosk-Token')) || $order->restaurant_id !== $restaurantId) {
+            return response()->json(['success' => false, 'code' => 'INVALID_KIOSK_TOKEN', 'message' => 'Unauthorized order terminal.'], 403);
         }
         $idempotencyKey = $validated['idempotency_key'];
 
@@ -364,8 +391,8 @@ class SelfCheckoutKioskController extends Controller
     {
         $validated = $request->validated();
         $restaurantId = (int) $validated['restaurant_id'];
-        if ($order->restaurant_id !== $restaurantId) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized order terminal.'], 403);
+        if (! $this->hasValidTerminalToken($restaurantId, $request->input('kiosk_token') ?: $request->header('X-Kiosk-Token')) || $order->restaurant_id !== $restaurantId) {
+            return response()->json(['success' => false, 'code' => 'INVALID_KIOSK_TOKEN', 'message' => 'Unauthorized order terminal.'], 403);
         }
 
         if ($order->status === 'COMPLETED' || $order->payment_status === 'PAID') {

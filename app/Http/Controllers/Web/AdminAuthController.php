@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\TwoFactorAuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +58,73 @@ class AdminAuthController extends Controller
             ])->onlyInput('email');
         }
 
+        if ($user->two_factor_confirmed_at !== null && $user->two_factor_secret) {
+            Auth::logout();
+            $request->session()->regenerate();
+            $request->session()->put([
+                '2fa_pending_user_id' => $user->id,
+                '2fa_pending_remember' => $remember,
+            ]);
+
+            return redirect()->route('admin.two-factor.challenge');
+        }
+
+        $request->session()->regenerate();
+
+        return $this->redirectBasedOnRole($user);
+    }
+
+    /**
+     * Show the 2FA OTP verification screen.
+     */
+    public function showTwoFactorChallenge(Request $request): View|RedirectResponse
+    {
+        if (! $request->session()->has('2fa_pending_user_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        return view('admin.auth.two-factor');
+    }
+
+    /**
+     * Verify 6-digit TOTP or recovery code to complete login.
+     */
+    public function verifyTwoFactorChallenge(Request $request): RedirectResponse
+    {
+        $userId = $request->session()->get('2fa_pending_user_id');
+        if (! $userId) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'code' => ['required', 'string', 'max:32'],
+        ]);
+
+        $user = User::findOrFail($userId);
+        $code = trim((string) $request->input('code'));
+        $secret = decrypt($user->two_factor_secret);
+
+        $verified = TwoFactorAuthService::verify($secret, $code);
+
+        if (! $verified && $user->two_factor_recovery_codes) {
+            $recoveryCodes = json_decode(decrypt($user->two_factor_recovery_codes), true) ?: [];
+            $idx = array_search($code, $recoveryCodes, true);
+            if ($idx !== false) {
+                unset($recoveryCodes[$idx]);
+                $user->forceFill([
+                    'two_factor_recovery_codes' => encrypt(json_encode(array_values($recoveryCodes))),
+                ])->save();
+                $verified = true;
+            }
+        }
+
+        if (! $verified) {
+            return back()->withErrors(['code' => 'Invalid 2FA verification or recovery code.']);
+        }
+
+        $remember = (bool) $request->session()->pull('2fa_pending_remember', false);
+        $request->session()->forget('2fa_pending_user_id');
+        Auth::login($user, $remember);
         $request->session()->regenerate();
 
         return $this->redirectBasedOnRole($user);

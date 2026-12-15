@@ -344,6 +344,7 @@
 
 <script>
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
+const kioskToken = @json($kioskToken);
 function escapeHtml(str) {
     return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
@@ -419,7 +420,7 @@ async function lookupBill() {
     document.getElementById('bill-preview').classList.add('hidden');
 
     try {
-        const res = await fetch(`/kiosk/lookup/${encodeURIComponent(num)}?restaurant_id={{ $restaurant->id }}`);
+        const res = await fetch(`/kiosk/lookup/${encodeURIComponent(num)}?restaurant_id={{ $restaurant->id }}&kiosk_token=${encodeURIComponent(kioskToken)}`);
         const data = await res.json();
         if (!res.ok || !data.success) return showError(data.message || 'Order not found.');
 
@@ -452,7 +453,7 @@ async function payDineIn(method) {
         const res = await fetch(`/kiosk/orders/${currentOrderId}/settle`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-            body: JSON.stringify({ restaurant_id: {{ $restaurant->id }}, idempotency_key: crypto.randomUUID(), payment_method: method })
+            body: JSON.stringify({ restaurant_id: {{ $restaurant->id }}, kiosk_token: kioskToken, idempotency_key: crypto.randomUUID(), payment_method: method })
         });
         const data = await res.json();
         if (!res.ok || !data.success) return showError(data.message || 'Payment failed.');
@@ -530,6 +531,7 @@ async function checkoutTakeaway(method, attendantPin = null) {
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
             body: JSON.stringify({
                 restaurant_id: {{ $restaurant->id }},
+                kiosk_token: kioskToken,
                 idempotency_key: crypto.randomUUID(),
                 payment_method: method,
                 attendant_pin: attendantPin,
@@ -590,7 +592,7 @@ async function submitVoidItem(itemId, pin) {
         const res = await fetch(`/kiosk/orders/${currentOrderId}/void-item`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-            body: JSON.stringify({ restaurant_id: {{ $restaurant->id }}, order_item_id: itemId, attendant_pin: pin, void_reason: 'Guest requested removal at Kiosk' })
+            body: JSON.stringify({ restaurant_id: {{ $restaurant->id }}, kiosk_token: kioskToken, order_item_id: itemId, attendant_pin: pin, void_reason: 'Guest requested removal at Kiosk' })
         });
         const data = await res.json();
         if (!res.ok || !data.success) return showError(data.message || 'Staff PIN rejected.');
