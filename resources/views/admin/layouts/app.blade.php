@@ -666,6 +666,27 @@
             margin-left: var(--sidebar-collapsed-width);
         }
 
+        .sidebar-group summary {
+            list-style: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.55rem 0.75rem;
+            margin: 0.75rem 0 0.25rem;
+            border-radius: 8px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            min-height: 36px;
+        }
+        .sidebar-group summary::-webkit-details-marker { display: none; }
+        .sidebar-group summary:hover { background: var(--bg-hover); color: var(--text-main); }
+        .sidebar-group[open] summary .chev { transform: rotate(180deg); }
+        .sidebar-group summary .chev { transition: transform 180ms ease; font-size: 0.9rem; }
+
         /* Page Content Wrapper */
         .page-wrapper {
             flex: 1;
@@ -1155,25 +1176,13 @@
 
         <!-- PreAdmin Collapsible Left Sidebar -->
         <aside class="sidebar" id="sidebar">
-            <div class="sidebar-section-title">{{ __('Main') }}</div>
+            <div class="sidebar-section-title">{{ __('Daily Operations') }}</div>
             <ul class="sidebar-nav-list">
                 <li>
                     <a href="{{ route('admin.dashboard') }}" class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
                         <div class="sidebar-link-content">
                             <i class="ti ti-layout-dashboard"></i>
                             <span>{{ __('Dashboard') }}</span>
-                        </div>
-                    </a>
-                </li>
-            </ul>
-
-            <div class="sidebar-section-title">{{ __('Orders & Dining') }}</div>
-            <ul class="sidebar-nav-list">
-                <li>
-                    <a href="{{ route('admin.orders.index') }}" class="sidebar-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-receipt"></i>
-                            <span>{{ __('Kitchen Pass & Check') }}</span>
                         </div>
                     </a>
                 </li>
@@ -1186,10 +1195,10 @@
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('admin.menu.index') }}" class="sidebar-link {{ request()->routeIs('admin.menu.index') ? 'active' : '' }}">
+                    <a href="{{ route('admin.orders.index') }}" class="sidebar-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
                         <div class="sidebar-link-content">
-                            <i class="ti ti-tools-kitchen-2"></i>
-                            <span>{{ __('Menu & Products') }}</span>
+                            <i class="ti ti-receipt"></i>
+                            <span>{{ __('Kitchen Pass & Check') }}</span>
                         </div>
                     </a>
                 </li>
@@ -1209,66 +1218,14 @@
                         </div>
                     </a>
                 </li>
-            </ul>
-
-            <div class="sidebar-section-title">{{ __('Finance & Accounts') }}</div>
-            <ul class="sidebar-nav-list">
                 <li>
-                    <a href="{{ route('admin.payments.index') }}" class="sidebar-link {{ request()->routeIs('admin.payments.index') ? 'active' : '' }}">
+                    <a href="{{ route('admin.menu.index') }}" class="sidebar-link {{ request()->routeIs('admin.menu.index') ? 'active' : '' }}">
                         <div class="sidebar-link-content">
-                            <i class="ti ti-credit-card"></i>
-                            <span>{{ __('Payments & Drawers') }}</span>
+                            <i class="ti ti-tools-kitchen-2"></i>
+                            <span>{{ __('Menu & Products') }}</span>
                         </div>
                     </a>
                 </li>
-                <li>
-                    <a href="{{ route('admin.expenses.index') }}" class="sidebar-link {{ request()->routeIs('admin.expenses.*') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-cash-register"></i>
-                            <span>{{ __('Expense Tracker') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.reports.index') }}" class="sidebar-link {{ request()->routeIs('admin.reports.index') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-chart-bar"></i>
-                            <span>{{ __('Reports & Analytics') }}</span>
-                        </div>
-                    </a>
-                </li>
-            </ul>
-
-            <div class="sidebar-section-title">{{ __('Management & Staff') }}</div>
-            <ul class="sidebar-nav-list">
-                <li>
-                    <a href="{{ route('admin.employees.index') }}" class="sidebar-link {{ request()->routeIs('admin.employees.*') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-users-group"></i>
-                            <span>{{ __('Employee Directory') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.roles.permissions') }}" class="sidebar-link {{ request()->routeIs('admin.roles.permissions') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-shield-lock"></i>
-                            <span>{{ __('Roles & Permissions') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.customers.index') }}" class="sidebar-link {{ request()->routeIs('admin.customers.index') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-user-heart"></i>
-                            <span>{{ __('Customer CRM') }}</span>
-                        </div>
-                    </a>
-                </li>
-            </ul>
-
-            <div class="sidebar-section-title">{{ __('Kitchen & Stock') }}</div>
-            <ul class="sidebar-nav-list">
                 <li>
                     <a href="{{ route('admin.inventory.index') }}" class="sidebar-link {{ request()->routeIs('admin.inventory.index') ? 'active' : '' }}">
                         <div class="sidebar-link-content">
@@ -1280,49 +1237,111 @@
                 </li>
             </ul>
 
-            <div class="sidebar-section-title">{{ __('System & Settings') }}</div>
-            <ul class="sidebar-nav-list">
-                <li>
-                    <a href="{{ route('admin.settings.restaurant') }}" class="sidebar-link {{ request()->routeIs('admin.settings.restaurant') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-building-store"></i>
-                            <span>{{ __('Restaurant Profile') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.settings.tax') }}" class="sidebar-link {{ request()->routeIs('admin.settings.tax') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-receipt-tax"></i>
-                            <span>{{ __('Tax & Service Charge') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.settings.business') }}" class="sidebar-link {{ request()->routeIs('admin.settings.business') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-printer"></i>
-                            <span>{{ __('Printers & Business') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.audit.logs') }}" class="sidebar-link {{ request()->routeIs('admin.audit.logs') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-file-text"></i>
-                            <span>{{ __('Audit Trail Logs') }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('admin.account.security') }}" class="sidebar-link {{ request()->routeIs('admin.account.security') ? 'active' : '' }}">
-                        <div class="sidebar-link-content">
-                            <i class="ti ti-lock-check"></i>
-                            <span>{{ __('Security & Account') }}</span>
-                        </div>
-                    </a>
-                </li>
-            </ul>
+            <details class="sidebar-group" {{ request()->routeIs('admin.payments.*', 'admin.expenses.*', 'admin.reports.*', 'admin.employees.*', 'admin.roles.*', 'admin.customers.*') ? 'open' : '' }}>
+                <summary>
+                    <span>{{ __('Finance & Team') }}</span>
+                    <i class="ti ti-chevron-down chev"></i>
+                </summary>
+                <ul class="sidebar-nav-list">
+                    <li>
+                        <a href="{{ route('admin.payments.index') }}" class="sidebar-link {{ request()->routeIs('admin.payments.index') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-credit-card"></i>
+                                <span>{{ __('Payments & Drawers') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.expenses.index') }}" class="sidebar-link {{ request()->routeIs('admin.expenses.*') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-cash-register"></i>
+                                <span>{{ __('Expense Tracker') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.reports.index') }}" class="sidebar-link {{ request()->routeIs('admin.reports.index') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-chart-bar"></i>
+                                <span>{{ __('Reports & Analytics') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.employees.index') }}" class="sidebar-link {{ request()->routeIs('admin.employees.*') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-users-group"></i>
+                                <span>{{ __('Employee Directory') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.roles.permissions') }}" class="sidebar-link {{ request()->routeIs('admin.roles.permissions') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-shield-lock"></i>
+                                <span>{{ __('Roles & Permissions') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.customers.index') }}" class="sidebar-link {{ request()->routeIs('admin.customers.index') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-user-heart"></i>
+                                <span>{{ __('Customer CRM') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                </ul>
+            </details>
+
+            <details class="sidebar-group" {{ request()->routeIs('admin.settings.*', 'admin.audit.*', 'admin.account.*') ? 'open' : '' }}>
+                <summary>
+                    <span>{{ __('System & Settings') }}</span>
+                    <i class="ti ti-chevron-down chev"></i>
+                </summary>
+                <ul class="sidebar-nav-list">
+                    <li>
+                        <a href="{{ route('admin.settings.restaurant') }}" class="sidebar-link {{ request()->routeIs('admin.settings.restaurant') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-building-store"></i>
+                                <span>{{ __('Restaurant Profile') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.settings.tax') }}" class="sidebar-link {{ request()->routeIs('admin.settings.tax') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-receipt-tax"></i>
+                                <span>{{ __('Tax & Service Charge') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.settings.business') }}" class="sidebar-link {{ request()->routeIs('admin.settings.business') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-printer"></i>
+                                <span>{{ __('Printers & Business') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.audit.logs') }}" class="sidebar-link {{ request()->routeIs('admin.audit.logs') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-file-text"></i>
+                                <span>{{ __('Audit Trail Logs') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('admin.account.security') }}" class="sidebar-link {{ request()->routeIs('admin.account.security') ? 'active' : '' }}">
+                            <div class="sidebar-link-content">
+                                <i class="ti ti-lock-check"></i>
+                                <span>{{ __('Security & Account') }}</span>
+                            </div>
+                        </a>
+                    </li>
+                </ul>
+            </details>
         </aside>
 
         <!-- Main Content Area -->
