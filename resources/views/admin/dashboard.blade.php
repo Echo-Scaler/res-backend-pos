@@ -1581,9 +1581,142 @@
     </div>
 </div>
 
-<!-- 4. Middle Row: Live Floor Tracker & Featured Dish -->
+<!-- 5. Analytics Row: Sales by Date (ApexCharts) & Payment Breakdown -->
+<div class="grid-2col">
+    <!-- Sales by Date -->
+    <div class="card">
+        <div class="card-body">
+            <div class="card-header-clean">
+                <div>
+                    <h5>
+                        <i class="ti ti-chart-histogram" style="color: var(--primary);"></i>
+                        <span>Sales by Date (Last 7 Days)</span>
+                    </h5>
+                    <span style="font-size: 0.78rem; color: var(--text-muted);">Daily earnings breakdown</span>
+                </div>
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <span style="font-size: 0.75rem; background: var(--primary-light); color: var(--dark-forest); padding: 0.2rem 0.6rem; border-radius: 9999px; font-weight: 700;">Live Week</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap;">
+                <div style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <span style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">7-Day Total</span>
+                    <h5 style="font-weight: 800; font-size: 1.15rem; color: var(--text-main); margin-top: 0.15rem;">9,460,000 MMK</h5>
+                </div>
+                <div style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <span style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Daily Average</span>
+                    <h5 style="font-weight: 800; font-size: 1.15rem; color: var(--success); margin-top: 0.15rem;">1,351,400 MMK</h5>
+                </div>
+            </div>
+
+            <div id="chart-revenue-weekly" style="min-height: 250px;"></div>
+        </div>
+    </div>
+
+    <!-- Payment Breakdown (Donut Chart) -->
+    <div class="card">
+        <div class="card-body">
+            <div class="card-header-clean">
+                <h5>
+                    <i class="ti ti-wallet" style="color: var(--dark-forest);"></i>
+                    <span>Payment Breakdown</span>
+                </h5>
+                <a href="{{ route('admin.payments.index') }}" class="card-link">Details →</a>
+            </div>
+
+            <div id="chart-payment-donut" style="min-height: 190px; margin-bottom: 1rem;"></div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                @foreach($metrics['payment_breakdown'] ?? [] as $pay)
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem;">
+                        <span style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+                            <span>{{ $pay['icon'] }}</span>
+                            <span>{{ $pay['method'] }}</span>
+                        </span>
+                        <span style="font-weight: 700; color: var(--text-main);">
+                            {{ number_format($pay['amount']) }} MMK <span style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500;">({{ $pay['percentage'] }}%)</span>
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 6. Sales by Category & Best-Selling Dishes -->
+<div class="grid-2col">
+    <!-- Sales by Category -->
+    <div class="card">
+        <div class="card-body">
+            <div class="card-header-clean">
+                <h5>
+                    <i class="ti ti-category" style="color: var(--primary);"></i>
+                    <span>Sales by Category</span>
+                </h5>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">Division revenue contribution</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+                @foreach($metrics['sales_by_category'] ?? [] as $cat)
+                    <div style="background: var(--bg-hover); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <span style="font-size: 1.35rem;">{{ $cat['icon'] }}</span>
+                            <span style="font-weight: 800; font-size: 1.1rem; color: {{ $cat['color'] }};">{{ $cat['percentage'] }}%</span>
+                        </div>
+                        <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">{{ $cat['name'] }}</div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
+                            {{ number_format($cat['amount']) }} MMK
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
+    <!-- Best-Selling Dishes & Products -->
+    <div class="card">
+        <div class="card-body">
+            <div class="card-header-clean">
+                <h5>
+                    <i class="ti ti-flame" style="color: var(--primary);"></i>
+                    <span>Best-Selling Dishes & Products</span>
+                </h5>
+                <a href="{{ route('admin.menu.index') }}" class="card-link">All Menu →</a>
+            </div>
+
+            <div class="table-responsive-wrapper">
+                <table class="preadmin-table">
+                    <thead>
+                        <tr>
+                            <th style="min-width: 150px;">Dish Name</th>
+                            <th style="min-width: 100px;">Category</th>
+                            <th style="min-width: 80px; text-align: center;">Sold Qty</th>
+                            <th style="min-width: 110px; text-align: right;">Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($metrics['best_selling_products'] ?? [] as $product)
+                            <tr>
+                                <td style="font-weight: 700; color: var(--text-main);">{{ $product['name'] }}</td>
+                                <td>
+                                    <span style="font-size: 0.72rem; background: var(--bg-hover); color: var(--text-muted); padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid var(--border-color);">
+                                        {{ $product['category'] }}
+                                    </span>
+                                </td>
+                                <td style="text-align: center; font-weight: 700; color: var(--info);">{{ $product['sold_qty'] }}</td>
+                                <td style="text-align: right; font-weight: 700; color: var(--success);">{{ number_format($product['revenue']) }} MMK</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 </div><!-- End #tab-sales -->
 
+<!-- 4. Middle Row: Live Floor Tracker & Featured Dish -->
 <div id="tab-ops" class="dash-tab-panel">
 <div class="grid-2col">
     <!-- Live Table Floor Visualizer (PreAdmin Live Tracking Style) -->
@@ -1670,99 +1803,8 @@
     </div>
 </div>
 
-<!-- 5. Analytics Row: Sales by Date (ApexCharts) & Payment Breakdown -->
+<!-- Kitchen Low-Stock Alerts & Real-Time Staff Activity -->
 <div class="grid-2col">
-    <!-- Sales by Date -->
-    <div class="card">
-        <div class="card-body">
-            <div class="card-header-clean">
-                <div>
-                    <h5>
-                        <i class="ti ti-chart-histogram" style="color: var(--primary);"></i>
-                        <span>Sales by Date (Last 7 Days)</span>
-                    </h5>
-                    <span style="font-size: 0.78rem; color: var(--text-muted);">Daily earnings breakdown</span>
-                </div>
-                <div style="display: flex; gap: 0.5rem; align-items: center;">
-                    <span style="font-size: 0.75rem; background: var(--primary-light); color: var(--dark-forest); padding: 0.2rem 0.6rem; border-radius: 9999px; font-weight: 700;">Live Week</span>
-                </div>
-            </div>
-
-            <div style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap;">
-                <div style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
-                    <span style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">7-Day Total</span>
-                    <h5 style="font-weight: 800; font-size: 1.15rem; color: var(--text-main); margin-top: 0.15rem;">9,460,000 MMK</h5>
-                </div>
-                <div style="padding: 0.65rem 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
-                    <span style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Daily Average</span>
-                    <h5 style="font-weight: 800; font-size: 1.15rem; color: var(--success); margin-top: 0.15rem;">1,351,400 MMK</h5>
-                </div>
-            </div>
-
-            <div id="chart-revenue-weekly" style="min-height: 250px;"></div>
-        </div>
-    </div>
-
-    <!-- Payment Breakdown (Donut Chart) -->
-    <div class="card">
-        <div class="card-body">
-            <div class="card-header-clean">
-                <h5>
-                    <i class="ti ti-wallet" style="color: var(--dark-forest);"></i>
-                    <span>Payment Breakdown</span>
-                </h5>
-                <a href="{{ route('admin.payments.index') }}" class="card-link">Details →</a>
-            </div>
-
-            <div id="chart-payment-donut" style="min-height: 190px; margin-bottom: 1rem;"></div>
-
-            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                @foreach($metrics['payment_breakdown'] ?? [] as $pay)
-                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem;">
-                        <span style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
-                            <span>{{ $pay['icon'] }}</span>
-                            <span>{{ $pay['method'] }}</span>
-                        </span>
-                        <span style="font-weight: 700; color: var(--text-main);">
-                            {{ number_format($pay['amount']) }} MMK <span style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500;">({{ $pay['percentage'] }}%)</span>
-                        </span>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 6. Sales by Category & Low-Stock Alerts -->
-<div class="grid-2col">
-    <!-- Sales by Category -->
-    <div class="card">
-        <div class="card-body">
-            <div class="card-header-clean">
-                <h5>
-                    <i class="ti ti-category" style="color: var(--primary);"></i>
-                    <span>Sales by Category</span>
-                </h5>
-                <span style="font-size: 0.78rem; color: var(--text-muted);">Division revenue contribution</span>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
-                @foreach($metrics['sales_by_category'] ?? [] as $cat)
-                    <div style="background: var(--bg-hover); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                            <span style="font-size: 1.35rem;">{{ $cat['icon'] }}</span>
-                            <span style="font-weight: 800; font-size: 1.1rem; color: {{ $cat['color'] }};">{{ $cat['percentage'] }}%</span>
-                        </div>
-                        <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">{{ $cat['name'] }}</div>
-                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
-                            {{ number_format($cat['amount']) }} MMK
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
-
     <!-- Kitchen Low-Stock Alerts (PreAdmin Maintenance Style) -->
     <div class="card">
         <div class="card-body">
@@ -1793,49 +1835,6 @@
                         </span>
                     </div>
                 @endforeach
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 7. Best-Selling Dishes & Products & Real-Time Staff Activity -->
-<div class="grid-2col">
-    <!-- Best-Selling Dishes & Products -->
-    <div class="card">
-        <div class="card-body">
-            <div class="card-header-clean">
-                <h5>
-                    <i class="ti ti-flame" style="color: var(--primary);"></i>
-                    <span>Best-Selling Dishes & Products</span>
-                </h5>
-                <a href="{{ route('admin.menu.index') }}" class="card-link">All Menu →</a>
-            </div>
-
-            <div class="table-responsive-wrapper">
-                <table class="preadmin-table">
-                    <thead>
-                        <tr>
-                            <th style="min-width: 150px;">Dish Name</th>
-                            <th style="min-width: 100px;">Category</th>
-                            <th style="min-width: 80px; text-align: center;">Sold Qty</th>
-                            <th style="min-width: 110px; text-align: right;">Revenue</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($metrics['best_selling_products'] ?? [] as $product)
-                            <tr>
-                                <td style="font-weight: 700; color: var(--text-main);">{{ $product['name'] }}</td>
-                                <td>
-                                    <span style="font-size: 0.72rem; background: var(--bg-hover); color: var(--text-muted); padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid var(--border-color);">
-                                        {{ $product['category'] }}
-                                    </span>
-                                </td>
-                                <td style="text-align: center; font-weight: 700; color: var(--info);">{{ $product['sold_qty'] }}</td>
-                                <td style="text-align: right; font-weight: 700; color: var(--success);">{{ number_format($product['revenue']) }} MMK</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
             </div>
         </div>
     </div>
