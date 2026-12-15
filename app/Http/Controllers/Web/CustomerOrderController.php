@@ -10,6 +10,8 @@ use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Services\InventoryLedgerService;
+use App\Services\KdsDispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,21 +35,34 @@ class CustomerOrderController extends Controller
     /**
      * Store an order placed by customer scanning table QR code.
      */
-    public function store(StoreTableOrderRequest $request, string $qr_token): JsonResponse
-    {
+    public function store(
+        StoreTableOrderRequest $request,
+        string $qr_token,
+        KdsDispatchService $kdsDispatchService,
+        InventoryLedgerService $inventoryLedgerService,
+    ): JsonResponse {
         $table = DiningTable::where('qr_token', $qr_token)
             ->where('is_active', true)
             ->firstOrFail();
 
         $restaurant = $table->restaurant;
         $itemsData = $request->validated('items');
+        $idempotencyKey = $request->header('X-Idempotency-Key') ?: $request->input('idempotency_key');
 
-        return DB::transaction(function () use ($table, $restaurant, $itemsData, $request) {
-            $todayCount = Order::where('restaurant_id', $restaurant->id)
-                ->whereDate('created_at', today())
-                ->count();
-            $orderNumber = 'ORD-'.now()->format('Ymd').'-'.str_pad($todayCount + 1, 4, '0', STR_PAD_LEFT);
+        if ($idempotencyKey) {
+            $existingIdempotent = Order::where('idempotency_key', $idempotencyKey)->first();
+            if ($existingIdempotent) {
+                return response()->json([
+                    'success' => true,
+                    'message' => "Order #{$existingIdempotent->order_number} already processed.",
+                    'order' => new OrderSlipResource($existingIdempotent->fresh(['items'])),
+                    'customer_bill_url' => route('admin.orders.printCustomerBill', $existingIdempotent),
+                    'kitchen_chit_url' => route('admin.orders.printKitchenChit', $existingIdempotent),
+                ]);
+            }
+        }
 
+        return DB::transaction(function () use ($table, $restaurant, $itemsData, $request, $idempotencyKey, $kdsDispatchService, $inventoryLedgerService) {
             $subtotal = 0;
             $orderItemsToInsert = [];
 
@@ -67,6 +82,7 @@ class CustomerOrderController extends Controller
                     'product_id' => $product->id,
                     'category_id' => $product->category_id,
                     'item_name' => $product->name,
+                    'is_alcohol' => (bool) ($product->is_age_restricted ?? false),
                     'quantity' => $qty,
                     'unit_price' => $product->price,
                     'cost_price' => $costPrice,
@@ -80,40 +96,87 @@ class CustomerOrderController extends Controller
                 ];
             }
 
-            // Commercial Tax (5%) per Myanmar Revenue standard
-            $taxAmount = round($subtotal * 0.05);
-            $totalAmount = $subtotal + $taxAmount;
+            // Check if table already has an active unpaid order (Repeat Round append)
+            $activeOrder = $table->current_order_id
+                ? Order::where('id', $table->current_order_id)
+                    ->whereNotIn('status', ['COMPLETED', 'CANCELLED', 'VOID'])
+                    ->first()
+                : null;
 
-            $order = Order::create([
-                'restaurant_id' => $restaurant->id,
-                'order_number' => $orderNumber,
-                'table_number' => $table->table_number,
-                'status' => 'OCCUPIED',
-                'kitchen_status' => 'PENDING_COOK',
-                'subtotal' => $subtotal,
-                'tax_amount' => $taxAmount,
-                'discount_amount' => 0,
-                'total_amount' => $totalAmount,
-                'reprint_count' => 0,
-            ]);
+            $createdItems = collect();
 
-            foreach ($orderItemsToInsert as &$itemRow) {
-                $itemRow['order_id'] = $order->id;
-                OrderItem::create($itemRow);
+            if ($activeOrder) {
+                foreach ($orderItemsToInsert as $itemRow) {
+                    $itemRow['order_id'] = $activeOrder->id;
+                    $createdItems->push(OrderItem::create($itemRow));
+                }
+
+                $newSubtotal = $activeOrder->subtotal + $subtotal;
+                $taxable = max(0, $newSubtotal - $activeOrder->discount_amount);
+                $newTax = (int) round($taxable * 0.05);
+                $newTotal = $taxable + $newTax;
+
+                $activeOrder->update([
+                    'subtotal' => $newSubtotal,
+                    'tax_amount' => $newTax,
+                    'total_amount' => $newTotal,
+                    'kitchen_status' => 'PENDING_COOK',
+                ]);
+
+                $order = $activeOrder;
+                $auditAction = 'CUSTOMER_SELF_ORDER_ROUND';
+            } else {
+                $todayCount = Order::where('restaurant_id', $restaurant->id)
+                    ->whereDate('created_at', today())
+                    ->lockForUpdate()
+                    ->count();
+                $orderNumber = 'ORD-'.now()->format('Ymd').'-'.str_pad($todayCount + 1, 4, '0', STR_PAD_LEFT);
+
+                // Commercial Tax (5%) per Myanmar Revenue standard
+                $taxAmount = round($subtotal * 0.05);
+                $totalAmount = $subtotal + $taxAmount;
+
+                $order = Order::create([
+                    'restaurant_id' => $restaurant->id,
+                    'order_number' => $orderNumber,
+                    'idempotency_key' => $idempotencyKey,
+                    'table_number' => $table->table_number,
+                    'order_type' => 'DINE_IN',
+                    'channel' => 'QR_TABLE',
+                    'status' => 'OCCUPIED',
+                    'kitchen_status' => 'PENDING_COOK',
+                    'payment_status' => 'UNPAID',
+                    'subtotal' => $subtotal,
+                    'tax_amount' => $taxAmount,
+                    'discount_amount' => 0,
+                    'total_amount' => $totalAmount,
+                    'reprint_count' => 0,
+                ]);
+
+                foreach ($orderItemsToInsert as $itemRow) {
+                    $itemRow['order_id'] = $order->id;
+                    $createdItems->push(OrderItem::create($itemRow));
+                }
+
+                // Update table status to OCCUPIED and bind current order
+                $table->update([
+                    'status' => 'OCCUPIED',
+                    'current_order_id' => $order->id,
+                ]);
+
+                $auditAction = 'CUSTOMER_SELF_ORDER';
             }
 
-            // Update table status to OCCUPIED and bind current order
-            $table->update([
-                'status' => 'OCCUPIED',
-                'current_order_id' => $order->id,
-            ]);
+            // Auto-dispatch to KDS immediately (Labor-Saving: zero manual verify gate)
+            $kdsDispatchService->dispatch($order, $createdItems);
+            $inventoryLedgerService->deductForOrder($order);
 
             AuditLog::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => null,
                 'user_name' => "Customer (Table {$table->table_number})",
-                'action' => 'CUSTOMER_SELF_ORDER',
-                'description' => "Customer at Table {$table->table_number} placed Order #{$order->order_number} (".count($orderItemsToInsert)." dishes, {$totalAmount} MMK)",
+                'action' => $auditAction,
+                'description' => "Customer at Table {$table->table_number} placed Order #{$order->order_number} (".count($orderItemsToInsert)." dishes, {$order->total_amount} MMK)",
                 'ip_address' => $request->ip(),
             ]);
 

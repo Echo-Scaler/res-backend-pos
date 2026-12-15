@@ -14,11 +14,15 @@ class Order extends Model
     protected $fillable = [
         'restaurant_id',
         'order_number',
+        'idempotency_key',
         'customer_id',
         'customer_name',
         'table_number',
+        'pickup_token',
+        'kiosk_terminal_id',
         'guest_count',
         'order_type',
+        'channel',
         'subtotal',
         'discount_amount',
         'tax_amount',
@@ -75,6 +79,11 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function kdsTickets(): HasMany
+    {
+        return $this->hasMany(KdsTicket::class);
     }
 
     public function staff(): BelongsTo

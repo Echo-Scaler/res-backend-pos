@@ -24,7 +24,24 @@
             background-color: #0b0f17;
             color: #f1f5f9;
             min-height: 100vh;
+            line-height: 1.6;
             padding-bottom: 90px;
+        }
+
+        :focus-visible {
+            outline: 3px solid #9ec63b;
+            outline-offset: 2px;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
         }
 
         /* Mobile Sticky Header */

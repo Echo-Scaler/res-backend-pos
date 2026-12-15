@@ -128,6 +128,22 @@
             -moz-osx-font-smoothing: grayscale;
         }
 
+        :focus-visible {
+            outline: 3px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
         body {
             background-color: var(--bg-body);
             color: var(--text-main);
@@ -289,12 +305,15 @@
             color: #ffffff;
             border: 1px solid #0c2617;
             border-radius: 9999px;
-            padding: 0.45rem 1.15rem;
+            padding: 0.48rem 1.15rem;
+            min-height: 40px;
             font-size: 0.85rem;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
+            white-space: nowrap;
+            flex-shrink: 0;
             text-decoration: none;
             cursor: pointer;
             box-shadow: 0 3px 8px rgba(12, 38, 23, 0.2);
@@ -1061,6 +1080,14 @@
                             <a href="{{ route('admin.employees.index') }}" style="padding: 0.75rem 0.25rem; border-radius: 8px; text-decoration: none; color: var(--text-main); font-size: 0.75rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 0.35rem;" class="shortcut-item">
                                 <span style="width: 36px; height: 36px; border-radius: 8px; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;"><i class="ti ti-users"></i></span>
                                 Staff
+                            </a>
+                            <a href="{{ route('kiosk.index') }}" target="_blank" style="padding: 0.75rem 0.25rem; border-radius: 8px; text-decoration: none; color: var(--text-main); font-size: 0.75rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 0.35rem;" class="shortcut-item">
+                                <span style="width: 36px; height: 36px; border-radius: 8px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;"><i class="ti ti-device-tablet"></i></span>
+                                Kiosk
+                            </a>
+                            <a href="{{ route('kds.index') }}" target="_blank" style="padding: 0.75rem 0.25rem; border-radius: 8px; text-decoration: none; color: var(--text-main); font-size: 0.75rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 0.35rem;" class="shortcut-item">
+                                <span style="width: 36px; height: 36px; border-radius: 8px; background: var(--warning-light); color: var(--warning); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;"><i class="ti ti-chef-hat"></i></span>
+                                KDS
                             </a>
                         </div>
                     </div>

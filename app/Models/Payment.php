@@ -13,6 +13,7 @@ class Payment extends Model
     protected $fillable = [
         'restaurant_id',
         'order_id',
+        'idempotency_key',
         'cash_drawer_session_id',
         'payment_method',
         'amount',
@@ -20,6 +21,10 @@ class Payment extends Model
         'change_amount',
         'status',
         'reference_no',
+        'gateway_provider',
+        'gateway_txn_id',
+        'masked_pan_last4',
+        'terminal_serial',
         'created_at',
         'updated_at',
     ];

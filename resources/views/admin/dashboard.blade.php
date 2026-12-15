@@ -927,6 +927,7 @@
     }
 
     .financial-kpi-card .kpi-value {
+        font-variant-numeric: tabular-nums;
         font-size: 1.75rem;
         font-weight: 700;
         color: var(--text-main);

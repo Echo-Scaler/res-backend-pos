@@ -156,7 +156,7 @@ class UserDirectPermissionTest extends TestCase
             'direct_permissions_override_submitted' => '1',
             'direct_permissions' => [
                 'manage-inventory',
-                'manage-promotions',
+                'manage-kiosk',
             ],
         ]);
 

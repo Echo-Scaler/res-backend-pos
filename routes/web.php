@@ -12,6 +12,7 @@ use App\Http\Controllers\Web\DiningTableController;
 use App\Http\Controllers\Web\EmployeeController;
 use App\Http\Controllers\Web\ExpenseController;
 use App\Http\Controllers\Web\InventoryController;
+use App\Http\Controllers\Web\KdsController;
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\MenuController;
 use App\Http\Controllers\Web\OrderVerificationController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\RestaurantSettingsController;
 use App\Http\Controllers\Web\RoleDashboardController;
 use App\Http\Controllers\Web\RolePermissionController;
+use App\Http\Controllers\Web\SelfCheckoutKioskController;
 use App\Http\Controllers\Web\StaffFloorController;
 use App\Http\Controllers\Web\TaxServiceSettingController;
 use Illuminate\Support\Facades\Route;
@@ -146,6 +148,21 @@ Route::middleware(['auth', 'role:OWNER|MANAGER|CASHIER|STAFF'])->prefix('admin/o
 // Customer Mobile QR Scan Routes (Public Web Menu & Self-Ordering)
 Route::get('/order/table/{qr_token}', [CustomerOrderController::class, 'show'])->name('customer.order.table');
 Route::post('/order/table/{qr_token}', [CustomerOrderController::class, 'store'])->name('customer.order.submit');
+
+// Self-Checkout Kiosk Routes (Takeaway Pre-Pay & Dine-In Bill Scan Post-Pay)
+Route::prefix('kiosk')->name('kiosk.')->group(function () {
+    Route::get('/', [SelfCheckoutKioskController::class, 'index'])->name('index');
+    Route::get('/lookup/{orderNumber}', [SelfCheckoutKioskController::class, 'lookupOrder'])->name('lookup');
+    Route::post('/takeaway', [SelfCheckoutKioskController::class, 'storeTakeaway'])->name('takeaway.store');
+    Route::post('/orders/{order}/settle', [SelfCheckoutKioskController::class, 'settleOrder'])->name('orders.settle');
+});
+
+// Kitchen Display System (KDS) Auto-Dispatch Screen
+Route::middleware(['auth', 'role:OWNER|MANAGER|CASHIER|STAFF'])->prefix('kds')->name('kds.')->group(function () {
+    Route::get('/', [KdsController::class, 'index'])->name('index');
+    Route::get('/tickets', [KdsController::class, 'tickets'])->name('tickets');
+    Route::post('/tickets/{ticket}/bump', [KdsController::class, 'bump'])->name('tickets.bump');
+});
 
 // 2. MANAGER Operations & Floor Management Portal
 Route::middleware(['auth', 'role:OWNER|MANAGER'])->prefix('manager')->name('manager.')->group(function () {
