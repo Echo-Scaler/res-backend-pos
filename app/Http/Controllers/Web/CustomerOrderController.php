@@ -29,6 +29,10 @@ class CustomerOrderController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
+        if ($table->isQrSessionExpired()) {
+            abort(403, 'Table QR session has expired. Please ask staff to refresh your table QR.');
+        }
+
         return view('order.table', compact('table'));
     }
 
@@ -44,6 +48,14 @@ class CustomerOrderController extends Controller
         $table = DiningTable::where('qr_token', $qr_token)
             ->where('is_active', true)
             ->firstOrFail();
+
+        if ($table->isQrSessionExpired()) {
+            return response()->json([
+                'success' => false,
+                'code' => 'QR_SESSION_EXPIRED',
+                'message' => 'Table QR session has expired. Please ask staff to refresh your table QR.',
+            ], 403);
+        }
 
         $restaurant = $table->restaurant;
         $itemsData = $request->validated('items');
@@ -158,10 +170,11 @@ class CustomerOrderController extends Controller
                     $createdItems->push(OrderItem::create($itemRow));
                 }
 
-                // Update table status to OCCUPIED and bind current order
+                // Update table status to OCCUPIED, bind current order, and start 120-min QR session TTL
                 $table->update([
                     'status' => 'OCCUPIED',
                     'current_order_id' => $order->id,
+                    'qr_session_expires_at' => now()->addMinutes(120),
                 ]);
 
                 $auditAction = 'CUSTOMER_SELF_ORDER';

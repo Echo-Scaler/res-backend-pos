@@ -23,6 +23,7 @@ class DiningTable extends Model
         'floor_area',
         'status',
         'qr_token',
+        'qr_session_expires_at',
         'current_order_id',
         'is_active',
         'notes',
@@ -33,6 +34,7 @@ class DiningTable extends Model
         return [
             'seating_capacity' => 'integer',
             'is_active' => 'boolean',
+            'qr_session_expires_at' => 'datetime',
         ];
     }
 
@@ -104,9 +106,15 @@ class DiningTable extends Model
         return (new QRCode)->render($this->getOrderUrl());
     }
 
+    public function isQrSessionExpired(): bool
+    {
+        return $this->qr_session_expires_at !== null && $this->qr_session_expires_at->isPast();
+    }
+
     public function regenerateQrToken(): string
     {
         $this->qr_token = Str::random(32);
+        $this->qr_session_expires_at = null;
         $this->save();
 
         return $this->qr_token;
