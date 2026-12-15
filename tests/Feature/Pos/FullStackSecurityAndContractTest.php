@@ -189,4 +189,13 @@ class FullStackSecurityAndContractTest extends TestCase
             ->assertOk()
             ->assertSee('4242');
     }
+
+    public function test_security_headers_are_present_on_web_responses(): void
+    {
+        $res = $this->get(route('kiosk.index'));
+        $res->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
 }

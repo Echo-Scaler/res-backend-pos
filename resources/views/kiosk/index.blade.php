@@ -344,6 +344,9 @@
 
 <script>
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
 let currentOrderId = null;
 let pendingVoidItemId = null;
 let cart = [];
@@ -425,10 +428,10 @@ async function lookupBill() {
         document.getElementById('bill-table-pill').innerText = data.order.table_number ? `Table ${data.order.table_number}` : 'Dine-In';
         document.getElementById('bill-items').innerHTML = data.order.items
             .map(i => `<li>
-                <span>${i.quantity}x ${i.item_name}</span>
+                <span>${Number(i.quantity)}x ${escapeHtml(i.item_name)}</span>
                 <span style="display:flex; align-items:center; gap:0.65rem;">
                     <span class="tabular">${Number(i.subtotal).toLocaleString()} MMK</span>
-                    <button type="button" class="cat-pill" style="min-height:36px; padding:0.25rem 0.65rem; font-size:0.75rem;" onclick="requestVoidItem(${i.id}, @js($restaurant->id))">Staff Void</button>
+                    <button type="button" class="cat-pill" style="min-height:36px; padding:0.25rem 0.65rem; font-size:0.75rem;" onclick="requestVoidItem(${Number(i.id)})">Staff Void</button>
                 </span>
             </li>`)
             .join('');

@@ -155,15 +155,25 @@ Route::middleware(['auth', 'role:OWNER|MANAGER|CASHIER|STAFF'])->prefix('admin/o
 
 // Customer Mobile QR Scan Routes (Public Web Menu & Self-Ordering)
 Route::get('/order/table/{qr_token}', [CustomerOrderController::class, 'show'])->name('customer.order.table');
-Route::post('/order/table/{qr_token}', [CustomerOrderController::class, 'store'])->name('customer.order.submit');
+Route::post('/order/table/{qr_token}', [CustomerOrderController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('customer.order.submit');
 
 // Self-Checkout Kiosk Routes (Takeaway Pre-Pay & Dine-In Bill Scan Post-Pay)
 Route::prefix('kiosk')->name('kiosk.')->group(function () {
     Route::get('/', [SelfCheckoutKioskController::class, 'index'])->name('index');
-    Route::get('/lookup/{orderNumber}', [SelfCheckoutKioskController::class, 'lookupOrder'])->name('lookup');
-    Route::post('/takeaway', [SelfCheckoutKioskController::class, 'storeTakeaway'])->name('takeaway.store');
-    Route::post('/orders/{order}/settle', [SelfCheckoutKioskController::class, 'settleOrder'])->name('orders.settle');
-    Route::post('/orders/{order}/void-item', [SelfCheckoutKioskController::class, 'voidOrderItem'])->name('orders.voidItem');
+    Route::get('/lookup/{orderNumber}', [SelfCheckoutKioskController::class, 'lookupOrder'])
+        ->middleware('throttle:30,1')
+        ->name('lookup');
+    Route::post('/takeaway', [SelfCheckoutKioskController::class, 'storeTakeaway'])
+        ->middleware('throttle:15,1')
+        ->name('takeaway.store');
+    Route::post('/orders/{order}/settle', [SelfCheckoutKioskController::class, 'settleOrder'])
+        ->middleware('throttle:15,1')
+        ->name('orders.settle');
+    Route::post('/orders/{order}/void-item', [SelfCheckoutKioskController::class, 'voidOrderItem'])
+        ->middleware('throttle:10,1')
+        ->name('orders.voidItem');
 });
 
 // Kitchen Display System (KDS) Auto-Dispatch Screen

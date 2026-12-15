@@ -431,7 +431,7 @@ class SelfCheckoutKioskController extends Controller
             ->get();
 
         foreach ($candidates as $candidate) {
-            if (Hash::check($pin, $candidate->pin_code) || $candidate->pin_code === $pin) {
+            if (Hash::check($pin, $candidate->pin_code) && $candidate->hasAnyRole(['OWNER', 'MANAGER', 'STAFF'])) {
                 return $candidate;
             }
         }
