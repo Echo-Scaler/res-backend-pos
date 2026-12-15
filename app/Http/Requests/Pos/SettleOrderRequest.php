@@ -14,14 +14,14 @@ class SettleOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'payment_method' => ['required', 'string', 'in:CASH,KBZPAY,WAVEPAY,CARD,SPLIT'],
+            'payment_method' => ['required', 'string', 'in:CASH,KBZPAY,WAVEPAY,AYAPAY,CBPAY,MMQR,CARD,SPLIT'],
             'discount_type' => ['nullable', 'string', 'in:NONE,PERCENT,FIXED'],
             'discount_value' => ['nullable', 'numeric', 'min:0'],
             'amount_tendered' => ['nullable', 'integer', 'min:0'],
             'reference_no' => ['nullable', 'string', 'max:100'],
             'split_cash_amount' => ['nullable', 'integer', 'min:0'],
             'split_digital_amount' => ['nullable', 'integer', 'min:0'],
-            'split_digital_method' => ['nullable', 'string', 'in:KBZPAY,WAVEPAY,CARD'],
+            'split_digital_method' => ['nullable', 'string', 'in:KBZPAY,WAVEPAY,AYAPAY,CBPAY,MMQR,CARD'],
             'split_digital_ref' => ['nullable', 'string', 'max:100'],
         ];
     }

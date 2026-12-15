@@ -20,7 +20,7 @@ class PaymentManagementController extends Controller
             ->with(['order', 'cashDrawerSession.cashier'])
             ->latest('id');
 
-        if ($method && in_array($method, ['CASH', 'KBZPAY', 'WAVEPAY', 'CARD'], true)) {
+        if ($method && in_array($method, ['CASH', 'KBZPAY', 'WAVEPAY', 'AYAPAY', 'CBPAY', 'MMQR', 'CARD'], true)) {
             $paymentsQuery->where('payment_method', $method);
         }
 

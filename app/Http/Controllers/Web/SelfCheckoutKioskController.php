@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Pos\SettleKioskOrderRequest;
 use App\Http\Requests\Pos\StoreKioskTakeawayOrderRequest;
+use App\Http\Requests\Pos\VoidKioskOrderItemRequest;
 use App\Http\Resources\Pos\ReceiptResource;
 use App\Models\AuditLog;
 use App\Models\Category;
@@ -72,7 +73,8 @@ class SelfCheckoutKioskController extends Controller
                 'tax_amount' => $order->tax_amount,
                 'service_charge' => $order->service_charge,
                 'total_amount' => $order->total_amount,
-                'items' => $order->items->map(fn ($i) => [
+                'items' => $order->items->where('is_voided', false)->values()->map(fn ($i) => [
+                    'id' => $i->id,
                     'item_name' => $i->item_name,
                     'quantity' => $i->quantity,
                     'unit_price' => $i->unit_price,
@@ -340,6 +342,82 @@ class SelfCheckoutKioskController extends Controller
                 'order' => new ReceiptResource($order->fresh(['items', 'restaurant', 'payments'])),
             ]);
         });
+    }
+
+    /**
+     * Staff Override Mode: Void/cancel an item on an unpaid Dine-In order with Staff PIN verification.
+     */
+    public function voidOrderItem(VoidKioskOrderItemRequest $request, Order $order): JsonResponse
+    {
+        if ($order->status === 'COMPLETED' || $order->payment_status === 'PAID') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot void items on an already settled order.',
+            ], 422);
+        }
+
+        $validated = $request->validated();
+        $approver = $this->verifyAttendantPin($order->restaurant_id, $validated['attendant_pin']);
+        if (! $approver) {
+            return response()->json([
+                'success' => false,
+                'code' => 'INVALID_STAFF_PIN',
+                'message' => 'Invalid Staff PIN. Only authorized staff can void items.',
+            ], 422);
+        }
+
+        $item = $order->items()
+            ->where('id', $validated['order_item_id'])
+            ->where('is_voided', false)
+            ->firstOrFail();
+
+        DB::transaction(function () use ($order, $item, $approver, $validated, $request): void {
+            $item->update([
+                'is_voided' => true,
+                'voided_by' => $approver->id,
+                'void_reason' => $validated['void_reason'],
+            ]);
+
+            $newSubtotal = (int) $order->items()->where('is_voided', false)->sum('subtotal');
+            $taxable = max(0, $newSubtotal - $order->discount_amount);
+            $newTax = (int) round($taxable * 0.05);
+            $newTotal = $taxable + $newTax;
+
+            $order->update([
+                'subtotal' => $newSubtotal,
+                'tax_amount' => $newTax,
+                'total_amount' => $newTotal,
+            ]);
+
+            AuditLog::create([
+                'restaurant_id' => $order->restaurant_id,
+                'user_id' => $approver->id,
+                'user_name' => $approver->name,
+                'action' => 'KIOSK_ITEM_VOIDED',
+                'description' => "Staff {$approver->name} voided '{$item->item_name}' on Order #{$order->order_number}. Reason: {$validated['void_reason']}",
+                'ip_address' => $request->ip(),
+            ]);
+        });
+
+        $order->refresh()->load('items');
+
+        return response()->json([
+            'success' => true,
+            'message' => "Item '{$item->item_name}' voided by {$approver->name}.",
+            'order' => [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'table_number' => $order->table_number,
+                'total_amount' => $order->total_amount,
+                'items' => $order->items->where('is_voided', false)->values()->map(fn ($i) => [
+                    'id' => $i->id,
+                    'item_name' => $i->item_name,
+                    'quantity' => $i->quantity,
+                    'unit_price' => $i->unit_price,
+                    'subtotal' => $i->subtotal,
+                ]),
+            ],
+        ]);
     }
 
     private function verifyAttendantPin(int $restaurantId, ?string $pin): ?User

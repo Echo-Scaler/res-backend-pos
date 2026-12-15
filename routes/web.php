@@ -163,6 +163,7 @@ Route::prefix('kiosk')->name('kiosk.')->group(function () {
     Route::get('/lookup/{orderNumber}', [SelfCheckoutKioskController::class, 'lookupOrder'])->name('lookup');
     Route::post('/takeaway', [SelfCheckoutKioskController::class, 'storeTakeaway'])->name('takeaway.store');
     Route::post('/orders/{order}/settle', [SelfCheckoutKioskController::class, 'settleOrder'])->name('orders.settle');
+    Route::post('/orders/{order}/void-item', [SelfCheckoutKioskController::class, 'voidOrderItem'])->name('orders.voidItem');
 });
 
 // Kitchen Display System (KDS) Auto-Dispatch Screen
@@ -186,7 +187,9 @@ Route::middleware(['auth', 'role:OWNER|MANAGER|CASHIER'])->prefix('cashier')->na
         return redirect()->route('cashier.dashboard');
     });
     Route::get('/dashboard', [CashierCheckoutController::class, 'index'])->name('dashboard');
+    Route::get('/live-state', [CashierCheckoutController::class, 'liveState'])->name('liveState');
     Route::get('/orders/{order}/details', [CashierCheckoutController::class, 'getOrderDetails'])->name('orders.details');
+    Route::post('/orders/{order}/split', [CashierCheckoutController::class, 'splitBill'])->name('orders.split');
     Route::post('/orders/{order}/settle', [CashierCheckoutController::class, 'settleOrder'])->name('orders.settle');
     Route::get('/orders/{order}/receipt', [CashierCheckoutController::class, 'printReceipt'])->name('orders.receipt');
 

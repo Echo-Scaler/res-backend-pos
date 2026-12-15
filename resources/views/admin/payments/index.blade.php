@@ -52,7 +52,7 @@
     <input type="text" name="search" value="{{ $search }}" class="pay-input" style="min-width:240px;" placeholder="Search order #, ref, or gateway txn...">
     <select name="method" class="pay-input">
         <option value="">All Methods</option>
-        @foreach(['CASH', 'KBZPAY', 'WAVEPAY', 'CARD'] as $m)
+        @foreach(['CASH', 'KBZPAY', 'WAVEPAY', 'AYAPAY', 'CBPAY', 'MMQR', 'CARD'] as $m)
             <option value="{{ $m }}" {{ $method === $m ? 'selected' : '' }}>{{ $m }}</option>
         @endforeach
     </select>

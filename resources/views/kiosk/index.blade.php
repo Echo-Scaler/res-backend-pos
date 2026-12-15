@@ -252,6 +252,7 @@
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.75rem; margin-top:1rem;">
                 <button type="button" class="btn-primary" onclick="payDineIn('KBZPAY')">Pay KBZPay QR</button>
                 <button type="button" class="btn-primary" onclick="payDineIn('WAVEPAY')">Pay WavePay QR</button>
+                <button type="button" class="btn-primary" onclick="payDineIn('MMQR')">Pay MMQR (AYA / CB)</button>
                 <button type="button" class="btn-primary" onclick="payDineIn('CARD')">Pay Card</button>
             </div>
             <button type="button" class="btn-secondary" onclick="payDineIn('CASH_COUNTER')">Pay Cash at Counter</button>
@@ -344,6 +345,7 @@
 <script>
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
 let currentOrderId = null;
+let pendingVoidItemId = null;
 let cart = [];
 let pendingTakeawayMethod = 'KBZPAY';
 let idleSeconds = 0;
@@ -422,7 +424,13 @@ async function lookupBill() {
         document.getElementById('bill-title').innerText = `Order #${data.order.order_number}`;
         document.getElementById('bill-table-pill').innerText = data.order.table_number ? `Table ${data.order.table_number}` : 'Dine-In';
         document.getElementById('bill-items').innerHTML = data.order.items
-            .map(i => `<li><span>${i.quantity}x ${i.item_name}</span><span class="tabular">${Number(i.subtotal).toLocaleString()} MMK</span></li>`)
+            .map(i => `<li>
+                <span>${i.quantity}x ${i.item_name}</span>
+                <span style="display:flex; align-items:center; gap:0.65rem;">
+                    <span class="tabular">${Number(i.subtotal).toLocaleString()} MMK</span>
+                    <button type="button" class="cat-pill" style="min-height:36px; padding:0.25rem 0.65rem; font-size:0.75rem;" onclick="requestVoidItem(${i.id}, @js($restaurant->id))">Staff Void</button>
+                </span>
+            </li>`)
             .join('');
         document.getElementById('bill-total').innerText = `${Number(data.order.total_amount).toLocaleString()} MMK`;
         document.getElementById('bill-preview').classList.remove('hidden');
@@ -541,19 +549,52 @@ async function checkoutTakeaway(method, attendantPin = null) {
     }
 }
 
+function requestVoidItem(itemId) {
+    pendingVoidItemId = itemId;
+    openPinModal();
+}
+
 function openPinModal() {
     document.getElementById('pin-input').value = '';
     document.getElementById('pin-modal').classList.remove('hidden');
 }
-function closePinModal() { document.getElementById('pin-modal').classList.add('hidden'); }
-function handlePinKey(key) {
+function closePinModal() {
+    pendingVoidItemId = null;
+    document.getElementById('pin-modal').classList.add('hidden');
+}
+async function handlePinKey(key) {
     const input = document.getElementById('pin-input');
     if (key === 'Clear') { input.value = ''; return; }
     if (key === 'OK') {
-        if (input.value.length >= 4) checkoutTakeaway(pendingTakeawayMethod, input.value);
+        if (input.value.length >= 4) {
+            if (pendingVoidItemId && currentOrderId) {
+                const pin = input.value;
+                const itemId = pendingVoidItemId;
+                closePinModal();
+                await submitVoidItem(itemId, pin);
+            } else {
+                checkoutTakeaway(pendingTakeawayMethod, input.value);
+            }
+        }
         return;
     }
     if (input.value.length < 6) input.value += key;
+}
+
+async function submitVoidItem(itemId, pin) {
+    hideError();
+    try {
+        const res = await fetch(`/kiosk/orders/${currentOrderId}/void-item`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+            body: JSON.stringify({ order_item_id: itemId, attendant_pin: pin, void_reason: 'Guest requested removal at Kiosk' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) return showError(data.message || 'Staff PIN rejected.');
+        lookupBill();
+    } catch {
+        showError('Unable to void item. Please try again.');
+    }
 }
 
 function openSuccessModal(msg, token) {
